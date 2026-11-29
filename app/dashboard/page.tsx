@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronRight,
-  Cloud,
   ExternalLink,
   File as FileIcon,
   Folder,
@@ -78,9 +77,6 @@ export interface File {
   indexedAt?: string | null
   createdAt: string
   updatedAt: string
-  gdriveId?: string
-  gdriveParents?: string[]
-  onedriveId?: string
 }
 
 const INDEX_STATES = new Set(['PENDING', 'INPROGRESS', 'COMPLETED', 'FAILED'])
@@ -219,6 +215,14 @@ function Status({ item }: { item: File }) {
   return <IndexingStatusBadge status={item.indexingStatus} error={item.indexError} />
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center" aria-busy="true">
+      <div className="size-6 animate-pulse rounded-full bg-muted" />
+    </div>
+  )
+}
+
 const Page: React.FC = () => {
   const [media, setMedia] = useState<File[]>([])
   const [folderName, setFolderName] = useState<string>('')
@@ -235,15 +239,6 @@ const Page: React.FC = () => {
   const [isRenaming, setIsRenaming] = useState<boolean>(false)
   const [isCreatingFolder, setIsCreatingFolder] = useState<boolean>(false)
   const [newFolderOpen, setNewFolderOpen] = useState<boolean>(false)
-  const [activeSource] = useState<'droply' | 'gdrive' | 'onedrive'>('droply')
-  const [isGDriveConnected, setIsGDriveConnected] = useState<boolean>(false)
-  const [gDriveFiles, setGDriveFiles] = useState<File[]>([])
-  const [gDriveFolderHierarchy, setGDriveFolderHierarchy] = useState<[string, string][]>([["root", "Google Drive"]])
-  const [isLoadingGDrive, setIsLoadingGDrive] = useState<boolean>(false)
-  const [isOneDriveConnected, setIsOneDriveConnected] = useState<boolean>(false)
-  const [oneDriveFiles, setOneDriveFiles] = useState<File[]>([])
-  const [oneDriveFolderHierarchy, setOneDriveFolderHierarchy] = useState<[string, string][]>([["root", "OneDrive"]])
-  const [isLoadingOneDrive, setIsLoadingOneDrive] = useState<boolean>(false)
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<MediaTypeFilter>('all')
@@ -344,81 +339,6 @@ const Page: React.FC = () => {
     }
   }, [notifyError, currentFolderId, debouncedSearch, typeFilter, sizeFilter])
 
-  const checkGDriveStatus = useCallback(async () => {
-    try {
-      const response = await fetch('/api/gdrive/status')
-      const data = await response.json()
-      if (data.connected) {
-        setIsGDriveConnected(true)
-      }
-    } catch (error) {
-      console.error('Error checking Google Drive status:', error)
-    }
-  }, [])
-
-  const checkOneDriveStatus = useCallback(async () => {
-    try {
-      const response = await fetch('/api/onedrive/status')
-      const data = await response.json()
-      if (data.connected) {
-        setIsOneDriveConnected(true)
-      }
-    } catch (error) {
-      console.error('Error checking OneDrive status:', error)
-    }
-  }, [])
-
-  const fetchGDriveFiles = useCallback(async (folderId: string = "root") => {
-    if (!isGDriveConnected) return
-    
-    setIsLoadingGDrive(true)
-    try {
-      const response = await fetch(`/api/gdrive/files?folderId=${folderId}`)
-      const data = await response.json()
-      if (data.files) {
-        setGDriveFiles(data.files)
-      } else if (data.error) {
-        notifyError(data.error)
-        if (data.error.includes('not connected') || data.error.includes('expired')) {
-          setIsGDriveConnected(false)
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching Google Drive files:', error)
-      notifyError('Failed to fetch Google Drive files')
-    } finally {
-      setIsLoadingGDrive(false)
-    }
-  }, [isGDriveConnected, notifyError])
-
-  const fetchOneDriveFiles = useCallback(async (folderId: string = "root") => {
-    if (!isOneDriveConnected) return
-    
-    setIsLoadingOneDrive(true)
-    try {
-      const response = await fetch(`/api/onedrive/files?folderId=${folderId}`)
-      const data = await response.json()
-      if (data.files) {
-        setOneDriveFiles(data.files)
-      } else if (data.error) {
-        notifyError(data.error)
-        if (data.error.includes('not connected') || data.error.includes('expired')) {
-          setIsOneDriveConnected(false)
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching OneDrive files:', error)
-      notifyError('Failed to fetch OneDrive files')
-    } finally {
-      setIsLoadingOneDrive(false)
-    }
-  }, [isOneDriveConnected, notifyError])
-
-  useEffect(() => {
-    checkGDriveStatus()
-    checkOneDriveStatus()
-  }, [checkGDriveStatus, checkOneDriveStatus])
-
   useEffect(() => {
     if (!isSignedIn) return
     const folderChanged = prevFolderIdRef.current !== currentFolderId
@@ -472,45 +392,11 @@ const Page: React.FC = () => {
     }
   }, [isSignedIn])
 
-  useEffect(() => {
-    // Check for OAuth callback success
-    const urlParams = new URLSearchParams(window.location.search)
-    if (urlParams.get('gdrive_connected') === 'true') {
-      setIsGDriveConnected(true)
-      notifySuccess('Google Drive connected successfully')
-      // Clean up URL
-      window.history.replaceState({}, '', '/dashboard')
-    }
-    if (urlParams.get('onedrive_connected') === 'true') {
-      setIsOneDriveConnected(true)
-      notifySuccess('OneDrive connected successfully')
-      // Clean up URL
-      window.history.replaceState({}, '', '/dashboard')
-    }
-    
-    if (activeSource === 'gdrive' && isGDriveConnected) {
-      const currentFolderId = gDriveFolderHierarchy[gDriveFolderHierarchy.length - 1][0]
-      fetchGDriveFiles(currentFolderId)
-    }
-    if (activeSource === 'onedrive' && isOneDriveConnected) {
-      const currentFolderId = oneDriveFolderHierarchy[oneDriveFolderHierarchy.length - 1][0]
-      fetchOneDriveFiles(currentFolderId)
-    }
-  }, [activeSource, isGDriveConnected, isOneDriveConnected, fetchGDriveFiles, fetchOneDriveFiles, gDriveFolderHierarchy, oneDriveFolderHierarchy, notifySuccess])
+  if (!isSignedIn) return <DashboardSkeleton />
 
-  if (!isSignedIn) return null
-
-  // Droply listings are already scoped/filtered by GET /api/media (current folder + search/type/size).
-  const currentFiles = activeSource === 'droply' 
-    ? media
-    : activeSource === 'gdrive' 
-      ? gDriveFiles 
-      : oneDriveFiles
-  const isLoadingFiles = activeSource === 'droply' 
-    ? isLoading 
-    : activeSource === 'gdrive' 
-      ? isLoadingGDrive 
-      : isLoadingOneDrive
+  // Listings are already scoped/filtered by GET /api/media (current folder + search/type/size).
+  const currentFiles = media
+  const isLoadingFiles = isLoading
 
   const clearFilters = () => {
     setSearchInput('')
@@ -532,38 +418,6 @@ const Page: React.FC = () => {
       })
     }
     void fetchUserMedia({ silent: true })
-  }
-
-  const handleGDriveConnect = async () => {
-    try {
-      const response = await fetch('/api/gdrive/auth')
-      const data = await response.json()
-      if (data.authUrl) {
-        // Redirect to Google OAuth
-        window.location.href = data.authUrl
-      } else {
-        notifyError('Failed to initiate Google Drive connection')
-      }
-    } catch (error) {
-      console.error('Error connecting to Google Drive:', error)
-      notifyError('Failed to connect to Google Drive')
-    }
-  }
-
-  const handleOneDriveConnect = async () => {
-    try {
-      const response = await fetch('/api/onedrive/auth')
-      const data = await response.json()
-      if (data.authUrl) {
-        // Redirect to Microsoft OAuth
-        window.location.href = data.authUrl
-      } else {
-        notifyError('Failed to initiate OneDrive connection')
-      }
-    } catch (error) {
-      console.error('Error connecting to OneDrive:', error)
-      notifyError('Failed to connect to OneDrive')
-    }
   }
 
   const handleRename = async () => {
@@ -686,17 +540,7 @@ const Page: React.FC = () => {
 
   const openFolder = (item: File) => {
     if (!item.isFolder) return
-    if (activeSource === 'droply') {
-      setFolderHierarchy(prev => [...prev, [item.id, item.name]])
-    } else if (activeSource === 'gdrive') {
-      const gdriveId = item.gdriveId || item.id
-      setGDriveFolderHierarchy(prev => [...prev, [gdriveId, item.name]])
-      fetchGDriveFiles(gdriveId)
-    } else if (activeSource === 'onedrive') {
-      const onedriveId = item.onedriveId || item.id
-      setOneDriveFolderHierarchy(prev => [...prev, [onedriveId, item.name]])
-      fetchOneDriveFiles(onedriveId)
-    }
+    setFolderHierarchy(prev => [...prev, [item.id, item.name]])
   }
 
   const copyLink = (item: File) => {
@@ -712,32 +556,19 @@ const Page: React.FC = () => {
     setRenameDialogOpen(true)
   }
 
-  const isDroply = activeSource === 'droply'
-  const hierarchy = isDroply
-    ? folderHierarchy
-    : activeSource === 'gdrive'
-      ? gDriveFolderHierarchy
-      : oneDriveFolderHierarchy
-  const rootLabel = isDroply ? 'My files' : activeSource === 'gdrive' ? 'Google Drive' : 'OneDrive'
+  const hierarchy = folderHierarchy
+  const rootLabel = 'My files'
   const crumbLabel = (idx: number) => (idx === 0 ? rootLabel : hierarchy[idx][1] || 'Untitled')
   const pageTitle = crumbLabel(hierarchy.length - 1)
   const showList = isMobile || viewMode === 'list'
 
   const navigateTo = (idx: number) => {
-    if (isDroply) {
-      setFolderHierarchy(prev => prev.slice(0, idx + 1))
-    } else if (activeSource === 'gdrive') {
-      setGDriveFolderHierarchy(prev => prev.slice(0, idx + 1))
-      fetchGDriveFiles(gDriveFolderHierarchy[idx][0])
-    } else {
-      setOneDriveFolderHierarchy(prev => prev.slice(0, idx + 1))
-      fetchOneDriveFiles(oneDriveFolderHierarchy[idx][0])
-    }
+    setFolderHierarchy(prev => prev.slice(0, idx + 1))
   }
 
   const actionsFor = (item: File) => ({
     item,
-    canRename: isDroply,
+    canRename: true,
     deleting: deletingFiles.has(item.id),
     onRename: () => startRename(item),
     onCopy: () => copyLink(item),
@@ -747,22 +578,6 @@ const Page: React.FC = () => {
 
   const meta = (item: File) =>
     item.isFolder ? 'Folder' : `${prettyBytes(item.size)} · ${dateFormat(item.createdAt, "mmm d, yyyy")}`
-
-  const connectState = (provider: 'gdrive' | 'onedrive') => (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-20 text-center">
-      <span className="mb-4 flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-        <Cloud className="size-5" />
-      </span>
-      <p className="font-medium">Connect {provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}</p>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        Connect your {provider === 'gdrive' ? 'Google Drive' : 'OneDrive'} account to access and manage your files from one place.
-      </p>
-      <Button className="mt-5" onClick={provider === 'gdrive' ? handleGDriveConnect : handleOneDriveConnect}>
-        <Cloud className="size-4" />
-        Connect {provider === 'gdrive' ? 'Google Drive' : 'OneDrive'}
-      </Button>
-    </div>
-  )
 
   const filterButton = (active: boolean) =>
     cn(
@@ -774,12 +589,7 @@ const Page: React.FC = () => {
     <AppShell>
       <main className="flex-1">
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-          {activeSource === 'gdrive' && !isGDriveConnected ? (
-            connectState('gdrive')
-          ) : activeSource === 'onedrive' && !isOneDriveConnected ? (
-            connectState('onedrive')
-          ) : (
-            <>
+          <>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                   {hierarchy.length > 1 && (
@@ -814,23 +624,20 @@ const Page: React.FC = () => {
                   </div>
                 </div>
 
-                {isDroply && (
-                  <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
-                    <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
-                      <FolderPlus className="size-4" />
-                      New folder
-                    </Button>
-                    <UploadExample
-                      fileInputRef={uploadRef}
-                      parentId={currentFolderId}
-                      onUploadComplete={handleFileUploadComplete}
-                    />
-                  </div>
-                )}
+                <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
+                  <Button variant="outline" onClick={() => setNewFolderOpen(true)}>
+                    <FolderPlus className="size-4" />
+                    New folder
+                  </Button>
+                  <UploadExample
+                    fileInputRef={uploadRef}
+                    parentId={currentFolderId}
+                    onUploadComplete={handleFileUploadComplete}
+                  />
+                </div>
               </div>
 
-              {isDroply && (
-                <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative w-full sm:max-w-xs">
                     <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
@@ -948,7 +755,6 @@ const Page: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              )}
 
               <div className="mt-4">
                 {isLoadingFiles ? (
@@ -984,29 +790,19 @@ const Page: React.FC = () => {
                       {hasActiveFilters ? <Search className="size-5" /> : <FolderOpen className="size-5" />}
                     </span>
                     <p className="font-medium">
-                      {activeSource === 'gdrive'
-                        ? 'No files in Google Drive'
-                        : activeSource === 'onedrive'
-                          ? 'No files in OneDrive'
-                          : hasActiveFilters
-                            ? 'No matching files'
-                            : 'This folder is empty'}
+                      {hasActiveFilters ? 'No matching files' : 'This folder is empty'}
                     </p>
                     <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                      {activeSource === 'gdrive'
-                        ? 'Files from your Google Drive will appear here'
-                        : activeSource === 'onedrive'
-                          ? 'Files from your OneDrive will appear here'
-                          : hasActiveFilters
-                            ? 'Try a different name, type, or size filter in this folder'
-                            : 'Upload files or create a folder to get started'}
+                      {hasActiveFilters
+                        ? 'Try a different name, type, or size filter in this folder'
+                        : 'Upload files or create a folder to get started'}
                     </p>
-                    {isDroply && hasActiveFilters && (
+                    {hasActiveFilters && (
                       <Button variant="outline" className="mt-5" onClick={clearFilters}>
                         Clear filters
                       </Button>
                     )}
-                    {isDroply && !hasActiveFilters && (
+                    {!hasActiveFilters && (
                       <div className="mt-5 flex flex-wrap justify-center gap-2">
                         <Button onClick={() => uploadRef.current?.click()}>
                           <Upload className="size-4" />
@@ -1025,7 +821,7 @@ const Page: React.FC = () => {
                       <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                         <tr>
                           <th className="h-9 px-4 font-medium">Name</th>
-                          {isDroply && <th className="hidden w-32 px-3 font-medium md:table-cell">Status</th>}
+                          <th className="hidden w-32 px-3 font-medium md:table-cell">Status</th>
                           <th className="hidden w-24 px-3 text-right font-medium sm:table-cell">Size</th>
                           <th className="hidden w-36 px-3 font-medium lg:table-cell">Uploaded</th>
                           <th className="w-24 px-2"><span className="sr-only">Actions</span></th>
@@ -1060,11 +856,9 @@ const Page: React.FC = () => {
                                 </div>
                               </div>
                             </td>
-                            {isDroply && (
-                              <td className="hidden px-3 md:table-cell">
-                                <Status item={item} />
-                              </td>
-                            )}
+                            <td className="hidden px-3 md:table-cell">
+                              <Status item={item} />
+                            </td>
                             <td className="hidden px-3 text-right text-muted-foreground tabular-nums sm:table-cell">
                               {item.isFolder ? <span className="text-muted-foreground/60">—</span> : prettyBytes(item.size)}
                             </td>
@@ -1116,7 +910,7 @@ const Page: React.FC = () => {
                               <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
                               <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                                 <span className="truncate">{item.isFolder ? 'Folder' : prettyBytes(item.size)}</span>
-                                {isDroply && !item.isFolder && item.indexingStatus && INDEX_STATES.has(item.indexingStatus) && (
+                                {!item.isFolder && item.indexingStatus && INDEX_STATES.has(item.indexingStatus) && (
                                   <IndexingStatusBadge status={item.indexingStatus} error={item.indexError} />
                                 )}
                               </div>
@@ -1129,8 +923,7 @@ const Page: React.FC = () => {
                   </div>
                 )}
               </div>
-            </>
-          )}
+          </>
         </div>
       </main>
 
