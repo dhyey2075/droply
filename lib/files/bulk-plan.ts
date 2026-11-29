@@ -24,7 +24,7 @@ export function planRestore(
 ): { ids: string[]; reparentIds: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const ids = new Set<string>();
-  const reparentIds: string[] = [];
+  const reparentCandidates: string[] = [];
 
   for (const rootId of withoutRootSentinel(rootIds)) {
     const root = byId.get(rootId);
@@ -39,10 +39,35 @@ export function planRestore(
     }
 
     const parent = root.parentId ? byId.get(root.parentId) : undefined;
-    if (parent && parent.isTrash) reparentIds.push(rootId);
+    if (parent && parent.isTrash) reparentCandidates.push(rootId);
   }
 
+  // A parent restored in this same call is no longer trashed afterwards, so its child keeps it.
+  const reparentIds = reparentCandidates.filter((rootId) => {
+    const parentId = byId.get(rootId)?.parentId;
+    return !parentId || !ids.has(parentId);
+  });
+
   return { ids: [...ids], reparentIds };
+}
+
+/**
+ * Returns the failed ids plus every ancestor of each. Purge must not delete these rows:
+ * files.parentId has no cascade, so deleting an ancestor would orphan the failed child.
+ */
+export function ancestorIdsToKeep(failedIds: string[], nodes: PlanNode[]): Set<string> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const keep = new Set<string>();
+
+  for (const failedId of failedIds) {
+    let currentId: string | null = failedId;
+    while (currentId && currentId !== ROOT_PARENT_ID && !keep.has(currentId)) {
+      keep.add(currentId);
+      currentId = byId.get(currentId)?.parentId ?? null;
+    }
+  }
+
+  return keep;
 }
 
 export { ROOT_PARENT_ID };

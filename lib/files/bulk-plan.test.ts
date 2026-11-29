@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRestore, planTrash, type PlanNode } from "./bulk-plan";
+import { ancestorIdsToKeep, planRestore, planTrash, type PlanNode } from "./bulk-plan";
 import { ROOT_PARENT_ID } from "./tree";
 
 const at = (iso: string) => new Date(iso);
@@ -64,5 +64,56 @@ describe("planRestore", () => {
 
   it("ignores roots that are not trashed", () => {
     expect(planRestore(["x"], nodes)).toEqual({ ids: [], reparentIds: [] });
+  });
+
+  it("does not re-parent a child whose parent is restored in the same request", () => {
+    const pair: PlanNode[] = [
+      { id: "P", parentId: null, isFolder: true, isTrash: true, trashedAt },
+      { id: "C", parentId: "P", isFolder: true, isTrash: true, trashedAt },
+    ];
+    const plan = planRestore(["P", "C"], pair);
+    expect(plan.reparentIds).toEqual([]);
+    expect(plan.ids.sort()).toEqual(["C", "P"]);
+  });
+});
+
+describe("ancestorIdsToKeep", () => {
+  const tree: PlanNode[] = [
+    { id: "F", parentId: null, isFolder: true, isTrash: true, trashedAt: null },
+    { id: "A", parentId: "F", isFolder: false, isTrash: true, trashedAt: null },
+    { id: "B", parentId: "F", isFolder: false, isTrash: true, trashedAt: null },
+  ];
+
+  it("keeps a failed row and its ancestors but not its siblings", () => {
+    const keep = ancestorIdsToKeep(["A"], tree);
+    expect(keep.has("A")).toBe(true);
+    expect(keep.has("F")).toBe(true);
+    expect(keep.has("B")).toBe(false);
+  });
+
+  it("walks the whole ancestor chain", () => {
+    const deep: PlanNode[] = [
+      { id: "r", parentId: ROOT_PARENT_ID, isFolder: true, isTrash: true, trashedAt: null },
+      { id: "m", parentId: "r", isFolder: true, isTrash: true, trashedAt: null },
+      { id: "leaf", parentId: "m", isFolder: false, isTrash: true, trashedAt: null },
+    ];
+    expect([...ancestorIdsToKeep(["leaf"], deep)].sort()).toEqual(["leaf", "m", "r"]);
+  });
+
+  it("does not loop forever on a parentId cycle", () => {
+    const cyc: PlanNode[] = [
+      { id: "a", parentId: "b", isFolder: true, isTrash: true, trashedAt: null },
+      { id: "b", parentId: "a", isFolder: true, isTrash: true, trashedAt: null },
+    ];
+    expect([...ancestorIdsToKeep(["a"], cyc)].sort()).toEqual(["a", "b"]);
+  });
+
+  it("does not treat ROOT_PARENT_ID as a node", () => {
+    const rooted: PlanNode[] = [
+      { id: "A", parentId: ROOT_PARENT_ID, isFolder: false, isTrash: true, trashedAt: null },
+    ];
+    const keep = ancestorIdsToKeep(["A"], rooted);
+    expect([...keep]).toEqual(["A"]);
+    expect(keep.has(ROOT_PARENT_ID)).toBe(false);
   });
 });

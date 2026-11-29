@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { collectSubtreeIds, isInvalidMove, normalizeParentId, ROOT_PARENT_ID } from "@/lib/files/tree";
-import { planRestore, planTrash, type PlanNode } from "@/lib/files/bulk-plan";
+import { ancestorIdsToKeep, planRestore, planTrash, type PlanNode } from "@/lib/files/bulk-plan";
 
 const bodySchema = z.object({
   action: z.enum(["star", "unstar", "trash", "restore", "purge", "move"]),
@@ -119,15 +119,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (removable.length > 0) {
+    // Keep every ancestor of a failed row, otherwise the failed child is left with a dangling parentId.
+    const keep = ancestorIdsToKeep(failures, nodes);
+    const deletable = removable.filter((id) => !keep.has(id));
+
+    if (deletable.length > 0) {
       await db
         .delete(files)
-        .where(and(eq(files.userId, userId), inArray(files.id, removable)));
+        .where(and(eq(files.userId, userId), inArray(files.id, deletable)));
     }
     return NextResponse.json(
       failures.length
-        ? { error: "Some files could not be deleted from storage", details: failures, affected: removable.length }
-        : { ok: true, affected: removable.length },
+        ? { error: "Some files could not be deleted from storage", details: failures, affected: deletable.length }
+        : { ok: true, affected: deletable.length },
       { status: failures.length ? 207 : 200 }
     );
   }
