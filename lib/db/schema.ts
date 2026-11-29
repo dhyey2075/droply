@@ -5,6 +5,7 @@ import {
   uuid,
   integer,
   boolean,
+  smallint,
   jsonb,
   pgEnum,
   index,
@@ -154,7 +155,10 @@ export const messages = pgTable(
     >(),
     /** RAG answer path: documents (pgvector) or web (CRAG fallback) */
     answerMode: text("answer_mode").$type<"documents" | "web" | "chat">(),
-    feedback: text("feedback").$type<"up" | "down">(),
+    /** Live column is smallint: 1 = thumbs up, -1 = thumbs down, null = no feedback. */
+    feedback: smallint("feedback").$type<1 | -1>(),
+    /** Existing live column with data; not yet used by app code. Kept so push does not drop it. */
+    traceId: text("trace_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
