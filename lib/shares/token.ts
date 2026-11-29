@@ -21,12 +21,32 @@ export function isShareActive(
 }
 
 /**
- * True only when `url` lives under the configured ImageKit endpoint.
- * Requires a "/" boundary so "https://ik.imagekit.io/droplyevil.com" does not match
- * "https://ik.imagekit.io/droply". Fails closed when the endpoint is unset.
+ * True only when `url` is already in normalized form and lives under the configured ImageKit endpoint.
+ *
+ * The checked value must be exactly the value that gets redirected to, so any input the URL parser
+ * would rewrite (dot segments, %2e%2e, uppercase host/scheme, backslashes) is rejected rather than
+ * normalized. Fails closed when the endpoint is unset or either value does not parse.
+ * A bare endpoint without a path boundary is rejected; endpoint + "/" is accepted.
  */
 export function isTrustedImageKitUrl(url: string, endpoint: string | undefined): boolean {
-  const base = (endpoint ?? "").trim().replace(/\/+$/, "");
-  if (!base || !/^https:\/\//i.test(base)) return false;
-  return url.startsWith(`${base}/`);
+  const rawEndpoint = (endpoint ?? "").trim();
+  if (!rawEndpoint || !url) return false;
+  if (url.includes("\\")) return false;
+
+  try {
+    const base = new URL(rawEndpoint);
+    const target = new URL(url);
+
+    if (base.protocol !== "https:" || target.protocol !== "https:") return false;
+    if (target.username || target.password) return false;
+    if (target.port && target.port !== base.port) return false;
+    if (target.host !== base.host) return false;
+
+    const basePath = base.pathname.replace(/\/+$/, "");
+    if (!target.pathname.startsWith(`${basePath}/`)) return false;
+
+    return target.href === url;
+  } catch {
+    return false;
+  }
 }
