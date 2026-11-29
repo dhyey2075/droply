@@ -11,7 +11,7 @@ const isPublicRoute = createRouteMatcher([
 // Public share links: reachable by anyone, including signed-in users (no dashboard redirect).
 const isShareRoute = createRouteMatcher([
   "/s/(.*)",
-  "/share-unavailable(.*)",
+  "/share-unavailable",
 ]);
 
 const isIndexingStreamRoute = createRouteMatcher([

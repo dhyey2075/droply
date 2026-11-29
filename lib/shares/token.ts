@@ -19,3 +19,14 @@ export function isShareActive(
   if (file.isTrash || file.isFolder) return false;
   return true;
 }
+
+/**
+ * True only when `url` lives under the configured ImageKit endpoint.
+ * Requires a "/" boundary so "https://ik.imagekit.io/droplyevil.com" does not match
+ * "https://ik.imagekit.io/droply". Fails closed when the endpoint is unset.
+ */
+export function isTrustedImageKitUrl(url: string, endpoint: string | undefined): boolean {
+  const base = (endpoint ?? "").trim().replace(/\/+$/, "");
+  if (!base || !/^https:\/\//i.test(base)) return false;
+  return url.startsWith(`${base}/`);
+}

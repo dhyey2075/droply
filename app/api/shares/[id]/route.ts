@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { files, shareLinks } from "@/lib/db/schema";
@@ -30,7 +30,9 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   await db
     .update(shareLinks)
     .set({ revokedAt: new Date() })
-    .where(and(eq(shareLinks.id, link.id), eq(shareLinks.userId, userId)));
+    .where(
+      and(eq(shareLinks.id, link.id), eq(shareLinks.userId, userId), isNull(shareLinks.revokedAt))
+    );
 
   return NextResponse.json({ ok: true });
 }

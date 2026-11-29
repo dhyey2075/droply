@@ -21,12 +21,15 @@ export async function GET(request: NextRequest) {
   if (!fileId.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const rows = await db
-    .select()
+    .select({ link: shareLinks })
     .from(shareLinks)
+    .innerJoin(files, eq(files.id, shareLinks.fileId))
     .where(
       and(
         eq(shareLinks.userId, userId),
+        eq(files.userId, userId),
         eq(shareLinks.fileId, fileId.data),
+        eq(files.isTrash, false),
         isNull(shareLinks.revokedAt)
       )
     )
@@ -35,6 +38,7 @@ export async function GET(request: NextRequest) {
   const now = Date.now();
   return NextResponse.json(
     rows
+      .map(({ link: r }) => r)
       .filter((r) => !r.expiresAt || r.expiresAt.getTime() > now)
       .map((r) => ({ id: r.id, token: r.token, expiresAt: r.expiresAt, viewCount: r.viewCount }))
   );
