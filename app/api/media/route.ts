@@ -5,6 +5,7 @@ import {
   buildSizeCondition,
   buildTypeCondition,
 } from "@/lib/media/filters";
+import { buildViewConditions, isTrashRoot } from "@/lib/media/view";
 import { mediaQuerySchema } from "@/schemas/mediaQuerySchema";
 import { auth } from "@clerk/nextjs/server";
 import { and, asc, desc, eq, type SQL } from "drizzle-orm";
@@ -14,7 +15,8 @@ import { NextRequest, NextResponse } from "next/server";
  * List the authenticated user's files.
  *
  * Query params (all optional):
- * - parentId  — scope to a folder (current-folder listing). Omit for all files.
+ * - view      — folder (default) | starred | trash | recent
+ * - parentId  — scope to a folder (folder view only). Omit for all files.
  * - q|search  — case-insensitive name contains match (scoped with parentId when set)
  * - type      — all | folders | images | documents | videos | audio | other
  * - size      — all | small (<1MB) | medium (1–10MB) | large (>10MB)
@@ -39,15 +41,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { parentId, q, search, type, size, minSize, maxSize } = parsed.data;
+    const { view, parentId, q, search, type, size, minSize, maxSize } =
+      parsed.data;
     const nameQuery = q || search;
 
-    const conditions: SQL[] = [
-      eq(files.userId, userId),
-      eq(files.isTrash, false),
-    ];
+    const plan = buildViewConditions(view, userId);
+    const conditions: SQL[] = [...plan.conditions];
 
-    if (parentId) {
+    if (plan.scopeToParent && parentId) {
       conditions.push(eq(files.parentId, parentId));
     }
 
@@ -60,11 +61,27 @@ export async function GET(request: NextRequest) {
     const sizeCondition = buildSizeCondition({ size, minSize, maxSize });
     if (sizeCondition) conditions.push(sizeCondition);
 
-    const media = await db
+    const query = db
       .select()
       .from(files)
       .where(and(...conditions))
-      .orderBy(desc(files.isFolder), asc(files.name));
+      .orderBy(
+        ...(plan.order === "updatedAt"
+          ? [desc(files.updatedAt)]
+          : [desc(files.isFolder), asc(files.name)])
+      );
+
+    let media = await (plan.limit ? query.limit(plan.limit) : query);
+
+    if (plan.trashRootsOnly) {
+      // Parents may not match the active filters, so resolve them from all of the user's rows.
+      const allRows = await db
+        .select({ id: files.id, isTrash: files.isTrash })
+        .from(files)
+        .where(eq(files.userId, userId));
+      const byId = new Map(allRows.map((r) => [r.id, { isTrash: r.isTrash }]));
+      media = media.filter((row) => isTrashRoot(row, byId));
+    }
 
     return NextResponse.json(media, { status: 200 });
   } catch (error) {
