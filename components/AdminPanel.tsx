@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Infinity, RotateCcw, Loader2, Users, ChevronRight } from "lucide-react";
-import { Bounce, ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { useToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppShell } from "@/components/app/AppShell";
@@ -21,7 +20,7 @@ type AdminUser = {
 };
 
 function displayName(user: AdminUser) {
-  return [user.firstName, user.lastName].filter(Boolean).join(" ") || "—";
+  return [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed user";
 }
 
 function Avatar({ user, size }: { user: AdminUser; size: "sm" | "lg" }) {
@@ -44,7 +43,7 @@ function LimitBadge({ user }: { user: AdminUser }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-1.5 py-px text-xs font-medium tabular-nums",
-        user.isUnlimited ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground"
+        user.isUnlimited ? "bg-muted text-highlight" : "bg-muted text-muted-foreground"
       )}
     >
       {user.isUnlimited && <Infinity className="size-3" />}
@@ -61,21 +60,12 @@ export default function AdminPanel() {
   const [isUpdating, setIsUpdating] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const notifyError = (message: string) =>
-    toast.error(message, {
-      position: "top-right",
-      autoClose: 4000,
-      theme: "light",
-      transition: Bounce,
-    });
+  const toast = useToast()
+  const notifyError = useCallback((message: string) =>
+    toast(message, { tone: "danger", duration: 4000 }), [toast]);
 
   const notifySuccess = (message: string) =>
-    toast.success(message, {
-      position: "top-right",
-      autoClose: 3000,
-      theme: "light",
-      transition: Bounce,
-    });
+    toast(message, { tone: "success", duration: 3000 });
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -111,7 +101,7 @@ export default function AdminPanel() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query]);
+  }, [query, notifyError]);
 
   const setUnlimited = async (unlimited: boolean) => {
     if (!selected) return;
@@ -147,10 +137,9 @@ export default function AdminPanel() {
 
   return (
     <AppShell>
-      <ToastContainer />
       <main className="flex-1">
         <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] sm:text-2xl">Users</h1>
+          <h1 className="text-2xl font-medium tracking-tight sm:text-3xl sm:text-2xl">Users</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Find a user by name or email and change their upload limit. The default limit is 5 files.
           </p>
@@ -173,7 +162,7 @@ export default function AdminPanel() {
                 )}
               </div>
 
-              <div className="mt-3 overflow-hidden rounded-xl border bg-card">
+              <div className="mt-3 overflow-hidden card-chai">
                 <div className="flex h-9 items-center border-b bg-muted/40 px-4 text-xs font-medium text-muted-foreground">
                   <span className="flex-1">User</span>
                   <span className="w-24 text-right">File limit</span>
@@ -231,7 +220,7 @@ export default function AdminPanel() {
               </div>
             </section>
 
-            <aside className="rounded-xl border bg-card lg:sticky lg:top-9">
+            <aside className="card-chai lg:sticky lg:top-9">
               {selected ? (
                 <>
                   <div className="flex items-center gap-3 border-b p-4">

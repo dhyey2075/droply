@@ -27,8 +27,9 @@ import {
   X,
 } from 'lucide-react'
 import { FileIcon as TypeIcon, defaultStyles, type DefaultExtensionType } from 'react-file-icon'
-import { Bounce, ToastContainer, toast } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
+import { Table, TableHead, TableHeader, TableBody, TableRow, TableCell } from "@/components/ui/table"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useToast } from "@/components/ui/toast"
 import dateFormat from 'dateformat'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -86,39 +87,24 @@ const extensionOf = (fileName: string) => {
   return dot > 0 ? fileName.slice(dot + 1).toLowerCase() : ''
 }
 
-/** A document page in the file type's colour. The extension label is only
+/** A document page in the theme palette. The extension label is only
  *  drawn when the icon is large enough to read it. */
 function TypeGlyph({ name, label, className }: { name: string; label?: boolean; className: string }) {
   const ext = extensionOf(name)
   const base = defaultStyles[ext as DefaultExtensionType]
-  // Only Office types ship a page colour; every other category gets one here,
-  // so no icon is a white page that disappears on a dark surface.
-  const tone = base?.color ? null : TYPE_TONES[base?.type ?? 'binary'] ?? TYPE_TONES.binary
-  const style = tone
-    ? { ...base, color: tone[0], foldColor: tone[1], labelColor: tone[0], glyphColor: 'rgba(255,255,255,0.55)' }
-    : base
+  const style = {
+    ...base,
+    color: "var(--primary)",
+    foldColor: "var(--muted-foreground)",
+    labelColor: "var(--primary)",
+    labelTextColor: "var(--primary-foreground)",
+    glyphColor: "var(--primary-foreground)",
+  }
   return (
     <span className={cn('block shrink-0', className)} aria-hidden>
       <TypeIcon extension={label ? ext : ''} labelUppercase radius={4} {...style} />
     </span>
   )
-}
-
-// [page, fold] per file category
-const TYPE_TONES: Record<string, [string, string]> = {
-  acrobat: ['#d93831', '#b52b26'],
-  document: ['#2c5898', '#254a80'],
-  spreadsheet: ['#1a754c', '#16613f'],
-  presentation: ['#d14423', '#ae3a1e'],
-  compressed: ['#a0773a', '#82602e'],
-  image: ['#7a5ac8', '#6247a6'],
-  code: ['#2b8590', '#216a73'],
-  code2: ['#2b8590', '#216a73'],
-  audio: ['#c2457a', '#9f3663'],
-  video: ['#c8791c', '#a46316'],
-  font: ['#5b6475', '#485061'],
-  vector: ['#5b6475', '#485061'],
-  binary: ['#6b7280', '#555b67'],
 }
 
 const isImage = (item: File) =>
@@ -127,11 +113,11 @@ const isImage = (item: File) =>
 function FileGlyph({ item, size }: { item: File; size: 'sm' | 'lg' }) {
   if (item.isFolder) {
     return size === 'sm' ? (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
-        <Folder className="size-4 fill-brand/20" />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-highlight">
+        <Folder className="size-4 fill-highlight/20" />
       </span>
     ) : (
-      <Folder className="size-12 fill-brand/15 text-brand" strokeWidth={1.5} />
+      <Folder className="size-12 fill-highlight/15 text-highlight" strokeWidth={1.5} />
     )
   }
   if (size === 'sm' && isImage(item)) {
@@ -173,6 +159,7 @@ function ItemActions({
           variant="ghost"
           size="icon-sm"
           className="text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
+          aria-label="More actions"
           title="More actions"
           disabled={deleting}
         >
@@ -210,7 +197,7 @@ function ItemActions({
 
 function Status({ item }: { item: File }) {
   if (item.isFolder || !item.indexingStatus || !INDEX_STATES.has(item.indexingStatus)) {
-    return <span className="text-muted-foreground/60">—</span>
+    return <span className="text-muted-foreground/60">–</span>
   }
   return <IndexingStatusBadge status={item.indexingStatus} error={item.indexError} />
 }
@@ -218,7 +205,7 @@ function Status({ item }: { item: File }) {
 function DashboardSkeleton() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center" aria-busy="true">
-      <div className="size-6 animate-pulse rounded-full bg-muted" />
+      <Skeleton className="size-6  rounded-full bg-muted" />
     </div>
   )
 }
@@ -270,29 +257,10 @@ const Page: React.FC = () => {
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  const notifyError = useCallback((message: string) => toast.error(message, {
-    position: "top-right",
-    autoClose: 5000,
-    hideProgressBar: false,
-    closeOnClick: true,
-    pauseOnHover: true,
-    draggable: true,
-    progress: undefined,
-    theme: "light",
-    transition: Bounce,
-  }), [])
+  const toast = useToast()
+  const notifyError = useCallback((message: string) => toast(message, { tone: "danger", duration: 5000 }), [toast])
 
-  const notifySuccess = useCallback((message: string) => toast.success(message, {
-    position: "top-right",
-    autoClose: 5000,
-    hideProgressBar: false,
-    closeOnClick: true,
-    pauseOnHover: true,
-    draggable: true,
-    progress: undefined,
-    theme: "light",
-    transition: Bounce,
-  }), [])
+  const notifySuccess = useCallback((message: string) => toast(message, { tone: "success", duration: 5000 }), [toast])
 
   const fetchUserMedia = useCallback(async (options?: {
     silent?: boolean
@@ -350,7 +318,7 @@ const Page: React.FC = () => {
     })
   }, [isSignedIn, fetchUserMedia, currentFolderId])
 
-  // Server-push indexing updates (SSE) — no client polling
+  // Server-push indexing updates (SSE), no client polling
   useEffect(() => {
     if (!isSignedIn) return
 
@@ -582,7 +550,7 @@ const Page: React.FC = () => {
   const filterButton = (active: boolean) =>
     cn(
       "h-9 shrink-0 gap-1.5 font-normal",
-      active && "border-brand/30 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand"
+      active && "border-highlight/30 bg-muted text-highlight hover:bg-muted hover:text-highlight"
     )
 
   return (
@@ -615,12 +583,13 @@ const Page: React.FC = () => {
                         size="icon-sm"
                         className="-ml-2 shrink-0 text-muted-foreground"
                         onClick={() => navigateTo(hierarchy.length - 2)}
+                        aria-label="Go back"
                         title="Go back"
                       >
                         <ArrowLeft className="size-4" />
                       </Button>
                     )}
-                    <h1 className="truncate text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{pageTitle}</h1>
+                    <h1 className="truncate text-2xl font-medium tracking-tight sm:text-3xl sm:text-2xl">{pageTitle}</h1>
                   </div>
                 </div>
 
@@ -655,6 +624,7 @@ const Page: React.FC = () => {
                           setSearchInput('')
                           setDebouncedSearch('')
                         }}
+                        aria-label="Clear search"
                         title="Clear search"
                       >
                         <X className="size-3.5" />
@@ -722,6 +692,7 @@ const Page: React.FC = () => {
                         variant="ghost"
                         className="h-9 shrink-0 gap-1.5 font-normal text-muted-foreground"
                         onClick={clearFilters}
+                        aria-label="Clear search and filters"
                         title="Clear search and filters"
                       >
                         <X className="size-4" />
@@ -736,12 +707,13 @@ const Page: React.FC = () => {
                         {currentFiles.length} {currentFiles.length === 1 ? 'item' : 'items'}
                       </span>
                     )}
-                    <div className="flex rounded-lg border bg-card p-0.5" role="group" aria-label="View">
+                    <div className="flex card-chai p-0.5" role="group" aria-label="View">
                       {([['list', List, 'List view'], ['grid', LayoutGrid, 'Grid view']] as const).map(([mode, Icon, label]) => (
                         <button
                           key={mode}
                           type="button"
                           aria-pressed={viewMode === mode}
+                          aria-label={label}
                           title={label}
                           onClick={() => setViewMode(mode)}
                           className={cn(
@@ -759,7 +731,7 @@ const Page: React.FC = () => {
               <div className="mt-4">
                 {isLoadingFiles ? (
                   showList ? (
-                    <div className="overflow-hidden rounded-xl border bg-card">
+                    <div className="overflow-hidden card-chai">
                       <div className="h-9 border-b bg-muted/40" />
                       <div className="divide-y">
                         {[62, 48, 70, 54, 40, 58].map((w, index) => (
@@ -774,7 +746,7 @@ const Page: React.FC = () => {
                   ) : (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {[...Array(10)].map((_, index) => (
-                        <div key={index} className="animate-pulse overflow-hidden rounded-xl border bg-card">
+                        <div key={index} className="animate-pulse overflow-hidden card-chai">
                           <div className="aspect-[4/3] bg-muted/60" />
                           <div className="space-y-2 p-3">
                             <div className="h-3 w-3/4 rounded bg-muted" />
@@ -785,7 +757,7 @@ const Page: React.FC = () => {
                     </div>
                   )
                 ) : currentFiles.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-20 text-center">
+                  <div className="card-chai flex flex-col items-center justify-center px-6 py-20 text-center">
                     <span className="mb-4 flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                       {hasActiveFilters ? <Search className="size-5" /> : <FolderOpen className="size-5" />}
                     </span>
@@ -816,25 +788,24 @@ const Page: React.FC = () => {
                     )}
                   </div>
                 ) : showList ? (
-                  <div className="overflow-hidden rounded-xl border bg-card">
-                    <table className="w-full table-fixed text-sm">
-                      <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                        <tr>
-                          <th className="h-9 px-4 font-medium">Name</th>
-                          <th className="hidden w-32 px-3 font-medium md:table-cell">Status</th>
-                          <th className="hidden w-24 px-3 text-right font-medium sm:table-cell">Size</th>
-                          <th className="hidden w-36 px-3 font-medium lg:table-cell">Uploaded</th>
-                          <th className="w-24 px-2"><span className="sr-only">Actions</span></th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
+                  <Table className="w-full table-fixed text-sm">
+                      <TableHeader className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                        <TableRow>
+                          <TableHead className="h-9 px-4 font-medium">Name</TableHead>
+                          <TableHead className="hidden w-32 px-3 font-medium md:table-cell">Status</TableHead>
+                          <TableHead className="hidden w-24 px-3 text-right font-medium sm:table-cell">Size</TableHead>
+                          <TableHead className="hidden w-36 px-3 font-medium lg:table-cell">Uploaded</TableHead>
+                          <TableHead className="w-24 px-2"><span className="sr-only">Actions</span></TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y">
                         {currentFiles.map(item => (
-                          <tr
+                          <TableRow
                             key={item.id}
                             className={cn("group h-14 transition-colors hover:bg-muted/40", item.isFolder && "cursor-pointer")}
                             onClick={item.isFolder ? () => openFolder(item) : undefined}
                           >
-                            <td className="px-4">
+                            <TableCell className="px-4">
                               <div className="flex min-w-0 items-center gap-3">
                                 <FileGlyph item={item} size="sm" />
                                 <div className="min-w-0">
@@ -855,17 +826,17 @@ const Page: React.FC = () => {
                                   <span className="block truncate text-xs text-muted-foreground sm:hidden">{meta(item)}</span>
                                 </div>
                               </div>
-                            </td>
-                            <td className="hidden px-3 md:table-cell">
+                            </TableCell>
+                            <TableCell className="hidden px-3 md:table-cell">
                               <Status item={item} />
-                            </td>
-                            <td className="hidden px-3 text-right text-muted-foreground tabular-nums sm:table-cell">
-                              {item.isFolder ? <span className="text-muted-foreground/60">—</span> : prettyBytes(item.size)}
-                            </td>
-                            <td className="hidden px-3 text-muted-foreground lg:table-cell">
+                            </TableCell>
+                            <TableCell className="hidden px-3 text-right text-muted-foreground tabular-nums sm:table-cell">
+                              {item.isFolder ? <span className="text-muted-foreground/60">–</span> : prettyBytes(item.size)}
+                            </TableCell>
+                            <TableCell className="hidden px-3 text-muted-foreground lg:table-cell">
                               {dateFormat(item.createdAt, "mmm d, yyyy")}
-                            </td>
-                            <td className="px-2" onClick={(e) => e.stopPropagation()}>
+                            </TableCell>
+                            <TableCell className="px-2" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-0.5">
                                 {!item.isFolder && (
                                   <Button
@@ -873,6 +844,7 @@ const Page: React.FC = () => {
                                     size="icon-sm"
                                     className="hidden text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 sm:inline-flex"
                                     onClick={() => copyLink(item)}
+                                    aria-label="Copy link"
                                     title="Copy link"
                                   >
                                     <Link2 className="size-4" />
@@ -880,12 +852,11 @@ const Page: React.FC = () => {
                                 )}
                                 <ItemActions {...actionsFor(item)} />
                               </div>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </TableBody>
+                    </Table>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                     {currentFiles.map(item => {
@@ -897,7 +868,7 @@ const Page: React.FC = () => {
                       )
                       const previewClass = "flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b bg-muted/40"
                       return (
-                        <div key={item.id} className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/20">
+                        <div key={item.id} className="group flex flex-col overflow-hidden card-chai transition-colors hover:border-foreground/20">
                           {item.isFolder ? (
                             <button type="button" className={previewClass} onClick={() => openFolder(item)} aria-label={`Open ${item.name}`}>
                               {preview}
@@ -907,7 +878,7 @@ const Page: React.FC = () => {
                           )}
                           <div className="flex items-start gap-1 py-2.5 pl-3 pr-1.5">
                             <div className="min-w-0 flex-1 pt-0.5">
-                              <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
+                              <p className="truncate font-montserrat text-sm font-medium" title={item.name}>{item.name}</p>
                               <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                                 <span className="truncate">{item.isFolder ? 'Folder' : prettyBytes(item.size)}</span>
                                 {!item.isFolder && item.indexingStatus && INDEX_STATES.has(item.indexingStatus) && (
@@ -947,6 +918,7 @@ const Page: React.FC = () => {
           >
             <Input
               autoFocus
+              aria-label="Folder name"
               placeholder="Folder name"
               value={folderName}
               onChange={(e) => setFolderName(e.target.value)}
@@ -982,6 +954,7 @@ const Page: React.FC = () => {
               autoFocus
               value={newFileName}
               onChange={(e) => setNewFileName(e.target.value)}
+              aria-label="Enter new name"
               placeholder="Enter new name"
             />
             <DialogFooter className="mt-5">
@@ -1008,7 +981,6 @@ const Page: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      <ToastContainer />
     </AppShell>
   )
 }

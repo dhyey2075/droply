@@ -95,7 +95,7 @@ export default function AskDemo({ dark = false }: { dark?: boolean }) {
       script={script}
       play="once"
       theme={dark ? "dark" : "light"}
-      accent={dark ? "#609ae7" : "#1a67c2"}
+      accent="var(--primary)"
       tokens={dark ? DARK : LIGHT}
       className="[&_.ss-stage]:overflow-hidden [&_.ss-stage]:rounded-2xl [&_.ss-stage]:bg-(--ss-well)"
     >

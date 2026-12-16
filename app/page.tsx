@@ -1,3 +1,5 @@
+import { SiteHeader } from "@/components/landing/SiteHeader";
+import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import Link from "next/link";
 import { ArrowRight, Check, FolderTree, Link2, MessageSquareText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,10 +37,11 @@ const FEATURES = [
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+    <div className="min-h-screen">
+      <SiteHeader>
         <Wordmark />
         <nav className="flex items-center gap-1">
+          <ThemeSwitcher />
           <Button asChild variant="ghost" size="sm">
             <Link href="/signin">Sign in</Link>
           </Button>
@@ -46,23 +49,22 @@ export default function Home() {
             <Link href="/signup">Get started</Link>
           </Button>
         </nav>
-      </header>
+      </SiteHeader>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-10 pb-16 sm:px-8 sm:pt-16 sm:pb-24 xl:max-w-[1240px] xl:grid-cols-[minmax(0,400px)_760px] xl:justify-between xl:gap-10">
-          <div className="max-w-xl">
-            <h1 className="text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-[3.25rem]">
-              Store files. Share links. Ask your documents.
+        <section className="mx-auto flex max-w-6xl flex-col items-center gap-12 px-6 py-12 text-center sm:p-12 lg:pt-20">
+          <div className="max-w-4xl">
+            <h1 className="text-[42px] leading-[1.1] font-semibold tracking-tight md:text-6xl lg:text-7xl">
+              Store files. Share links. <span className="highlight">Ask your documents.</span>
             </h1>
-            <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-xl">
               Droply keeps your files in folders, gives each one a link you can
               share, and reads your documents so you can ask questions about them.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg">
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Button asChild variant="solid" size="lg">
                 <Link href="/signup">
                   Create a free account
-                  <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
@@ -71,13 +73,13 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="w-full">
+          <div className="w-full max-w-[760px] text-left">
             <HeroDemo />
           </div>
         </section>
 
         <section className="border-t">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-24 xl:max-w-[1240px] xl:grid-cols-[760px_minmax(0,400px)] xl:justify-between xl:gap-10">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-12 sm:py-24 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:justify-between xl:gap-10">
             <div id="ask-demo" className="w-full xl:order-1">
               <AskShowcase />
             </div>
@@ -92,7 +94,7 @@ export default function Home() {
               <ul className="mt-7 space-y-3 text-sm">
                 {ASK_POINTS.map((point) => (
                   <li key={point} className="flex items-start gap-3">
-                    <Check className="mt-0.5 size-4 flex-none text-brand" strokeWidth={2} />
+                    <Check className="mt-0.5 size-4 flex-none text-highlight" strokeWidth={2} />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -102,15 +104,15 @@ export default function Home() {
         </section>
 
         <section className="border-t">
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-12 sm:py-20">
             <h2 className="max-w-md text-2xl font-semibold tracking-[-0.02em]">
               Everything your files need, nothing they don&apos;t.
             </h2>
-            <div className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {FEATURES.map(({ icon: Icon, title, body }) => (
-                <div key={title} className="border-t pt-5">
+                <div key={title} className="card-chai p-5 sm:opacity-90 hover:opacity-100">
                   <Icon className="size-4 text-muted-foreground" strokeWidth={1.75} />
-                  <h3 className="mt-4 text-[15px] font-medium">{title}</h3>
+                  <h3 className="mt-4 font-montserrat font-semibold">{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{body}</p>
                 </div>
               ))}
@@ -119,7 +121,7 @@ export default function Home() {
         </section>
 
         <section className="border-t">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-5 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-20">
+          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-5 py-16 sm:flex-row sm:items-center sm:justify-between sm:px-12 sm:py-20">
             <div>
               <h2 className="text-2xl font-semibold tracking-[-0.02em]">Start with your first upload.</h2>
               <p className="mt-2 text-muted-foreground">It takes a minute to set up an account.</p>
@@ -134,8 +136,8 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 text-sm text-muted-foreground sm:px-8">
+      <footer className="border-t border-brand/10">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 text-sm text-muted-foreground sm:px-12">
           <span>Droply</span>
           <Link href="/signin" className="hover:text-foreground">
             Sign in

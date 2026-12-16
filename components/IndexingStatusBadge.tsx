@@ -18,7 +18,7 @@ export function IndexingStatusBadge({
 
   if (status === "COMPLETED") {
     return (
-      <span className={cn(base, "bg-success/10 text-success")}>
+      <span className={cn(base, "border border-success/30 text-success")}>
         <CheckCircle2 className="h-3 w-3" />
         Indexed
       </span>
@@ -27,7 +27,7 @@ export function IndexingStatusBadge({
 
   if (status === "INPROGRESS") {
     return (
-      <span className={cn(base, "bg-brand-soft text-brand")}>
+      <span className={cn(base, "bg-muted text-highlight")}>
         <Loader2 className="h-3 w-3 animate-spin" />
         Indexing
       </span>
@@ -36,7 +36,7 @@ export function IndexingStatusBadge({
 
   if (status === "PENDING") {
     return (
-      <span className={cn(base, "bg-warning/10 text-warning")}>
+      <span className={cn(base, "border border-warning/30 text-warning")}>
         <Clock className="h-3 w-3" />
         Queued
       </span>
@@ -46,7 +46,7 @@ export function IndexingStatusBadge({
   if (status === "FAILED") {
     return (
       <span
-        className={cn(base, "bg-destructive/10 text-destructive")}
+        className={cn(base, "border border-destructive/30 text-destructive")}
         title={error || "Indexing failed"}
       >
         <AlertCircle className="h-3 w-3" />

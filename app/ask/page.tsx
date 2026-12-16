@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { AnimatePresence, motion } from "framer-motion"
+import { AnimatePresence, motion } from "motion/react"
 import {
   ArrowUp,
   ArrowUpRight,
@@ -35,6 +35,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
+import { navigateRadios } from "@/components/ui/radio-navigation"
 import { cn } from "@/lib/utils"
 
 type Source = {
@@ -251,7 +252,7 @@ function SourcesPanel({
         )}
 
         {selected && (
-          <div className="mt-3 rounded-lg border bg-card">
+          <div className="mt-3 card-chai">
             <div className="flex items-center gap-2 border-b px-3 py-2.5">
               <FileText className="size-4 shrink-0 text-muted-foreground" />
               <p className="min-w-0 flex-1 truncate text-sm font-medium">{selected.fileName || "Document"}</p>
@@ -265,7 +266,7 @@ function SourcesPanel({
                   href={selected.fileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-brand underline-offset-4 hover:underline"
+                  className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-highlight underline-offset-4 hover:underline"
                 >
                   Open file
                   <ExternalLink className="size-3" />
@@ -350,11 +351,11 @@ function Composer({
   const segment = (active: boolean) =>
     cn(
       "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
-      active ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
+      active ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
     )
 
   return (
-    <div className="rounded-xl border bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors focus-within:border-foreground/25">
+    <div className="card-chai transition-colors focus-within:border-foreground/25">
       {!scopeAll && open && (
         <div className="border-b p-2">
           <div className="relative mb-2">
@@ -362,6 +363,7 @@ function Composer({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search indexed files"
               placeholder="Search indexed files"
               className="h-8 w-full rounded-md border bg-background pl-8 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-foreground/25"
             />
@@ -383,7 +385,7 @@ function Composer({
                     className={cn(
                       "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors",
                       allOn
-                        ? "border-brand/30 bg-brand-soft text-brand"
+                        ? "border-highlight/30 bg-muted text-highlight"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -460,11 +462,12 @@ function Composer({
       {children}
 
       <div className="flex items-center gap-2 px-2 pb-2">
-        <div role="radiogroup" aria-label="Search scope" className="flex shrink-0 rounded-lg bg-muted p-0.5">
+        <div role="radiogroup" onKeyDown={navigateRadios} aria-label="Search scope" className="flex shrink-0 rounded-lg bg-muted p-0.5">
           <button
             type="button"
             role="radio"
             aria-checked={scopeAll}
+            tabIndex={scopeAll ? 0 : -1}
             className={segment(scopeAll)}
             onClick={() => {
               onScopeAllChange(true)
@@ -477,6 +480,7 @@ function Composer({
             type="button"
             role="radio"
             aria-checked={!scopeAll}
+            tabIndex={scopeAll ? -1 : 0}
             className={segment(!scopeAll)}
             onClick={() => {
               onScopeAllChange(false)
@@ -521,7 +525,7 @@ function MessageBubble({
         transition={{ duration: 0.2, ease: "easeOut" }}
         className="flex justify-end"
       >
-        <p className="max-w-[min(85%,36rem)] whitespace-pre-wrap break-words rounded-xl bg-muted px-3.5 py-2.5 text-[15px] leading-relaxed">
+        <p className="max-w-[min(85%,36rem)] whitespace-pre-wrap break-words rounded-xl border border-card-edge bg-muted px-3.5 py-2.5 text-[15px] leading-relaxed">
           {message.content}
         </p>
       </motion.div>
@@ -546,7 +550,7 @@ function MessageBubble({
             </span>
           )}
           {message.mode === "documents" && message.sources && message.sources.length > 0 && (
-            <span className="rounded-md bg-brand-soft px-1.5 py-px text-[11px] font-medium text-brand">
+            <span className="rounded-md bg-muted px-1.5 py-px text-[11px] font-medium text-highlight">
               From your documents
             </span>
           )}
@@ -918,7 +922,7 @@ export default function AskPage() {
       type="submit"
       size="icon-sm"
       disabled={!canSend}
-      className="rounded-lg"
+      className="btn-asym"
       aria-label="Send message"
     >
       {isSending ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
@@ -968,7 +972,7 @@ export default function AskPage() {
                 >
                   <PanelRight className="size-4" />
                   {sources.length > 0 && (
-                    <span className="absolute right-1 top-1 size-1.5 rounded-full bg-brand" />
+                    <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
                   )}
                 </Button>
               </div>
@@ -983,7 +987,7 @@ export default function AskPage() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-[28px]">
+                      <h2 className="text-2xl font-medium tracking-tight sm:text-3xl">
                         Ask your documents
                       </h2>
                       <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-muted-foreground">
@@ -1003,7 +1007,7 @@ export default function AskPage() {
                               setQuestion(suggestion)
                               requestAnimationFrame(() => inputRef.current?.focus())
                             }}
-                            className="group flex items-center justify-between gap-3 rounded-lg border bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-foreground/20"
+                            className="group flex items-center justify-between gap-3 card-chai px-3.5 py-3 text-left text-sm transition-colors hover:border-foreground/20"
                           >
                             {suggestion}
                             <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
@@ -1035,7 +1039,7 @@ export default function AskPage() {
               <div className="shrink-0 px-4 pb-4 sm:px-6 sm:pb-5">
                 <div className="mx-auto max-w-2xl">
                   {error && (
-                    <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+                    <p role="alert" className="mb-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive">{error}</p>
                   )}
                   <form onSubmit={onSubmit}>
                     <Composer
@@ -1048,7 +1052,7 @@ export default function AskPage() {
                       isLoading={isLoadingFiles}
                       actions={sendButton}
                     >
-                      <textarea
+                      <textarea aria-label="Ask a question"
                         ref={inputRef}
                         value={question}
                         onChange={(e) => onQuestionChange(e.target.value)}

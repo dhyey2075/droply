@@ -63,7 +63,7 @@
   /* Variants: hover is one step of the button's own color, never a gray swap */
   .ss-button[data-hover] { background: color-mix(in srgb, var(--ss-surface), #000 4%); }
 
-  .ss-button[data-variant="primary"] { background: var(--ss-accent); color: #fff; box-shadow: none; }
+  .ss-button[data-variant="primary"] { background: var(--ss-accent); color: var(--primary-foreground); border-radius: 0 var(--radius) 0 var(--radius); box-shadow: none; }
   .ss-button[data-variant="primary"][data-hover] { background: color-mix(in srgb, var(--ss-accent), #000 10%); }
 
   .ss-button[data-variant="danger"] { background: var(--ss-danger); color: #fff; box-shadow: none; }
