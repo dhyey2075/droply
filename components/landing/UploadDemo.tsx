@@ -131,7 +131,7 @@ export default function UploadDemo({ dark = false }: { dark?: boolean }) {
       poster={poster}
       script={script}
       theme={dark ? "dark" : "light"}
-      accent={dark ? "#609ae7" : "#1a67c2"}
+      accent="var(--primary)"
       tokens={dark ? DARK : LIGHT}
       cursor={{ at: { wide: DESK_ICON, compact: { at: "desk-icon", x: 0.5, y: 0.55 } } }}
       className="[&_.ss-stage]:overflow-hidden [&_.ss-stage]:rounded-2xl [&_.ss-stage]:bg-(--ss-well)"
@@ -193,7 +193,7 @@ export default function UploadDemo({ dark = false }: { dark?: boolean }) {
 
             <DragImage ghost={s.ghost}>
               <PdfIcon />
-              <span className="rounded px-[5px] py-px leading-[1.35] whitespace-nowrap text-white bg-(--ss-accent)">
+              <span className="rounded px-[5px] py-px leading-[1.35] whitespace-nowrap text-primary-foreground bg-(--ss-accent)">
                 {FILE}
               </span>
             </DragImage>

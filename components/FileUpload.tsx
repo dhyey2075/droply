@@ -11,8 +11,7 @@ import {
 import { useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, Upload } from "lucide-react";
-import { Bounce, toast } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
+import { useToast } from "@/components/ui/toast"
 
 interface UploadedFile {
     id: string
@@ -49,17 +48,8 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
 
     const abortController = new AbortController();
 
-    const notifyError = (message: string) => toast.error(message, {
-        position: "top-right",
-        autoClose: 5000,
-        hideProgressBar: false,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
-        progress: undefined,
-        theme: "light",
-        transition: Bounce,
-      })
+    const toast = useToast()
+    const notifyError = (message: string) => toast(message, { tone: "danger", duration: 5000 })
 
     const authenticator = async () => {
         try {
@@ -87,7 +77,7 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
         const file = fileInput.files[0];
 
         if(file.size > 100000000) {
-            alert("File size exceeds 100MB limit. Please choose a smaller file.");
+            notifyError("File size exceeds 100MB limit. Please choose a smaller file.");
             setIsUploading(false);
             return;
         }
@@ -178,7 +168,9 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
                 accept="image/*,application/pdf,.pdf,.docx,.doc,.txt,.md,.csv,.rtf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/rtf"
             />
             <Button
-                variant="default"
+                variant="solid"
+                iconRight={null}
+                aria-busy={isUploading}
                 className="w-full touch-manipulation sm:w-auto"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}

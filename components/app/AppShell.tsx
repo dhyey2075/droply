@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useClerkAppearance } from "@/components/clerk-appearance"
+import { navigateRadios } from "@/components/ui/radio-navigation"
 import { cn } from "@/lib/utils"
 
 type NavItem = {
@@ -39,10 +40,10 @@ function useNavItems() {
 
 function Logo({ withName = true }: { withName?: boolean }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
+    <Link href="/dashboard" aria-label="Droply files" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/droply.ico" alt="" className="size-6 shrink-0" />
-      {withName && <span className="text-[15px] font-semibold tracking-[-0.02em]">Droply</span>}
+      {withName && <span className="font-onest text-xl font-semibold tracking-[-0.02em]">Droply</span>}
     </Link>
   )
 }
@@ -59,11 +60,12 @@ function NavLinks({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: (
             key={href}
             href={href}
             onClick={onNavigate}
+            aria-label={rail ? label : undefined}
             title={rail ? label : undefined}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center rounded-md text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
-              rail ? "size-9 justify-center" : "h-8 gap-2.5 px-2.5",
+              rail ? "size-9 justify-center" : "h-10 gap-2.5 px-2.5",
               active
                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                 : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
@@ -109,7 +111,7 @@ function ThemeSwitch({ rail = false }: { rail?: boolean }) {
   }
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-0.5 rounded-lg border border-sidebar-border bg-background/60 p-0.5">
+    <div role="radiogroup" onKeyDown={navigateRadios} aria-label="Theme" className="grid grid-cols-3 gap-0.5 rounded-lg border border-sidebar-border bg-background/60 p-0.5">
       {THEMES.map(({ value, label, icon: Icon }) => {
         const active = theme === value
         return (
@@ -118,12 +120,14 @@ function ThemeSwitch({ rail = false }: { rail?: boolean }) {
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            aria-label={label}
             title={label}
             onClick={() => setTheme(value)}
             className={cn(
               "flex h-7 items-center justify-center rounded-md transition-colors",
               active
-                ? "bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-border"
+                ? "bg-card text-foreground ring-1 ring-border"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -182,9 +186,9 @@ export function AppShell({ children, rail = false }: { children: ReactNode; rail
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <div className="flex min-h-[100dvh] bg-background text-foreground">
+    <div className="flex min-h-[100dvh] bg-background/80 text-foreground">
       {rail ? (
-        <aside className="sticky top-0 hidden h-[100dvh] w-[60px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar py-3 lg:flex">
+        <aside className="sticky top-0 hidden h-[100dvh] w-[60px] shrink-0 flex-col items-center border-r border-sidebar-border bg-sidebar/90 backdrop-blur-md py-3 lg:flex">
           <Logo withName={false} />
           <div className="mt-5">
             <NavLinks rail />
@@ -195,7 +199,7 @@ export function AppShell({ children, rail = false }: { children: ReactNode; rail
           </div>
         </aside>
       ) : (
-        <aside className="sticky top-0 hidden h-[100dvh] w-[232px] shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
+        <aside className="sticky top-0 hidden h-[100dvh] w-[232px] shrink-0 border-r border-sidebar-border bg-sidebar/90 backdrop-blur-md lg:block">
           <SidebarBody />
         </aside>
       )}

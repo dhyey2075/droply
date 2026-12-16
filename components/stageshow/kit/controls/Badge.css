@@ -15,7 +15,7 @@
     height: 20px;
     padding: 0 9px;
     border-radius: var(--ss-radius-pill);
-    background: var(--ss-ink-2);
+    background: transparent; border: 1px solid var(--card-edge);
     font-size: 11px;
     font-weight: 500;
     color: var(--ss-text-strong);
@@ -31,13 +31,13 @@
     padding-left: 7px;
   }
 
-  .ss-badge[data-tone="accent"] { background: var(--ss-accent-soft); color: var(--ss-accent-text); }
+  .ss-badge[data-tone="accent"] { background: transparent; border: 1px solid var(--card-edge); color: var(--ss-accent-text); }
 
-  .ss-badge[data-tone="success"] { background: var(--ss-success-soft); color: var(--ss-success-text); }
+  .ss-badge[data-tone="success"] { background: transparent; border: 1px solid var(--card-edge); color: var(--ss-success-text); }
 
-  .ss-badge[data-tone="danger"] { background: var(--ss-danger-soft); color: var(--ss-danger-text); }
+  .ss-badge[data-tone="danger"] { background: transparent; border: 1px solid var(--card-edge); color: var(--ss-danger-text); }
 
-  .ss-badge[data-tone="warning"] { background: var(--ss-warning-soft); color: var(--ss-warning-text); }
+  .ss-badge[data-tone="warning"] { background: transparent; border: 1px solid var(--card-edge); color: var(--ss-warning-text); }
 
   /* The label's line box trimmed to cap height and baseline, so the words
      center on their own ink; a plain line box keeps descender room and sits

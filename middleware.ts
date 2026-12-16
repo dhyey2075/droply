@@ -8,6 +8,12 @@ const isPublicRoute = createRouteMatcher([
   "/signup(.*)",
 ]);
 
+// Public share links: reachable by anyone, including signed-in users (no dashboard redirect).
+const isShareRoute = createRouteMatcher([
+  "/s/(.*)",
+  "/share-unavailable",
+]);
+
 const isIndexingStreamRoute = createRouteMatcher([
   "/api/files/indexing-stream",
 ]);
@@ -18,6 +24,10 @@ export default clerkMiddleware(async (auth, request) => {
 
     // Worker publishes here with an internal bearer key (no Clerk session).
     if (isIndexingStreamRoute(request)) {
+      return NextResponse.next();
+    }
+
+    if (isShareRoute(request)) {
       return NextResponse.next();
     }
   

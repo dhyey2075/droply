@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { conversations, files, messages } from "@/lib/db/schema";
+import { pickRegenerateTarget } from "@/lib/rag/regenerate";
 
 type Source = {
   fileId: string;
@@ -30,10 +31,16 @@ export async function POST(request: NextRequest) {
     fileIds?: string[] | null;
     /** Default true. When false, fileIds must be a non-empty subset. */
     scopeAll?: boolean;
+    /** Re-answer the last user message and replace the last assistant message. */
+    regenerate?: boolean;
   } | null;
 
-  const question = body?.question?.trim();
-  if (!question) {
+  const regenerate = body?.regenerate === true;
+  let question = body?.question?.trim();
+  if (regenerate && !body?.conversationId) {
+    return NextResponse.json({ error: "Nothing to regenerate yet" }, { status: 409 });
+  }
+  if (!question && !regenerate) {
     return NextResponse.json({ error: "question is required" }, { status: 400 });
   }
 
@@ -114,8 +121,8 @@ export async function POST(request: NextRequest) {
     }
     conversation = existing;
   } else {
-    const title =
-      question.length > 80 ? `${question.slice(0, 77)}...` : question;
+    const seed = question ?? "";
+    const title = seed.length > 80 ? `${seed.slice(0, 77)}...` : seed;
     const [created] = await db
       .insert(conversations)
       .values({
@@ -127,11 +134,35 @@ export async function POST(request: NextRequest) {
     conversationId = created.id;
   }
 
-  await db.insert(messages).values({
-    conversationId: conversation.id,
-    role: "user",
-    content: question,
-  });
+  if (regenerate) {
+    const rows = await db
+      .select({ id: messages.id, role: messages.role, content: messages.content })
+      .from(messages)
+      .where(eq(messages.conversationId, conversation.id))
+      .orderBy(asc(messages.createdAt));
+
+    const target = pickRegenerateTarget(rows);
+    if (!target) {
+      return NextResponse.json({ error: "Nothing to regenerate yet" }, { status: 409 });
+    }
+    question = target.question;
+    if (target.assistantIdToDelete) {
+      await db
+        .delete(messages)
+        .where(
+          and(
+            eq(messages.id, target.assistantIdToDelete),
+            eq(messages.conversationId, conversation.id)
+          )
+        );
+    }
+  } else {
+    await db.insert(messages).values({
+      conversationId: conversation.id,
+      role: "user",
+      content: question!,
+    });
+  }
 
   const prior = await db
     .select()

@@ -5,6 +5,7 @@ import {
   uuid,
   integer,
   boolean,
+  smallint,
   jsonb,
   pgEnum,
   index,
@@ -52,6 +53,7 @@ export const files = pgTable("files", {
   isFolder: boolean("is_folder").notNull().default(false),
   isStarred: boolean("is_starred").notNull().default(false),
   isTrash: boolean("is_trash").notNull().default(false),
+  trashedAt: timestamp("trashed_at"),
 
   indexingStatus: indexingStatusEnum("indexing_status")
     .notNull()
@@ -63,7 +65,9 @@ export const files = pgTable("files", {
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("files_user_parent_idx").on(table.userId, table.parentId),
+]);
 
 export const documentChunks = pgTable(
   "document_chunks",
@@ -151,6 +155,10 @@ export const messages = pgTable(
     >(),
     /** RAG answer path: documents (pgvector) or web (CRAG fallback) */
     answerMode: text("answer_mode").$type<"documents" | "web" | "chat">(),
+    /** Live column is smallint: 1 = thumbs up, -1 = thumbs down, null = no feedback. */
+    feedback: smallint("feedback").$type<1 | -1>(),
+    /** Existing live column with data; not yet used by app code. Kept so push does not drop it. */
+    traceId: text("trace_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -168,6 +176,26 @@ export const messagesRelations = relations(messages, ({ one }) => ({
     references: [conversations.id],
   }),
 }));
+
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => files.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at"),
+    revokedAt: timestamp("revoked_at"),
+    viewCount: integer("view_count").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("share_links_file_idx").on(table.fileId)]
+);
+
+export type ShareLink = typeof shareLinks.$inferSelect;
+export type NewShareLink = typeof shareLinks.$inferInsert;
 
 export const googleDriveTokens = pgTable("google_drive_tokens", {
   id: uuid("id").primaryKey().defaultRandom(),
