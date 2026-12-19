@@ -49,6 +49,11 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Only the isolated queue worker service is given the Docker socket.
+COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY video/convert.cjs video/worker.cjs ./video/
+RUN mkdir -p /data/hls && chown nextjs:nodejs /data/hls
+
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]

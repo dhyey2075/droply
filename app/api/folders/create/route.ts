@@ -31,6 +31,7 @@ export async function POST(request: NextRequest) {
                                         and(
                                             eq(files.id, parentId),
                                             eq(files.userId, bodyUserId),
+                                            eq(files.isTrash, false),
                                             eq(files.isFolder, true)
                                         )
                                     )

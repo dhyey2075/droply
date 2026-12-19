@@ -3,6 +3,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import UploadExample from '@/components/FileUpload'
 import { IndexingStatusBadge } from '@/components/IndexingStatusBadge'
+import { VideoPlayer } from '@/components/VideoPlayer'
+import { isVideo, type VideoStatus } from '@/lib/video/types'
 import { AppShell } from '@/components/app/AppShell'
 import prettyBytes from 'pretty-bytes'
 import {
@@ -21,6 +23,8 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
+  CirclePlay,
+  Clapperboard,
   Search,
   Trash2,
   Upload,
@@ -59,7 +63,7 @@ import {
 import { cn } from "@/lib/utils"
 import type { MediaSizeFilter, MediaTypeFilter } from "@/schemas/mediaQuerySchema"
 
-export interface File {
+export interface File extends Partial<VideoStatus> {
   id: string
   name: string
   path: string
@@ -143,6 +147,8 @@ function ItemActions({
   onCopy,
   onOpen,
   onDelete,
+  onConvert,
+  onPlay,
 }: {
   item: File
   canRename: boolean
@@ -151,6 +157,8 @@ function ItemActions({
   onCopy: () => void
   onOpen: () => void
   onDelete: () => void
+  onConvert: () => void
+  onPlay: () => void
 }) {
   return (
     <DropdownMenu modal={false}>
@@ -166,7 +174,17 @@ function ItemActions({
           {deleting ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-56">
+        {!item.isFolder && isVideo(item.path, item.type) && (
+          item.streamStatus === "READY" ? (
+            <DropdownMenuItem onSelect={onPlay}><CirclePlay />Play stream</DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={onConvert} disabled={item.streamStatus === "QUEUED" || item.streamStatus === "CONVERTING"}>
+              <Clapperboard />
+              {item.streamStatus === "FAILED" ? "Retry conversion" : item.streamStatus ? "Preparing stream" : "Make this streamable"}
+            </DropdownMenuItem>
+          )
+        )}
         {!item.isFolder && (
           <>
             <DropdownMenuItem onSelect={onOpen}>
@@ -188,7 +206,7 @@ function ItemActions({
         {(!item.isFolder || canRename) && <DropdownMenuSeparator />}
         <DropdownMenuItem variant="destructive" onSelect={onDelete}>
           <Trash2 />
-          Delete
+          Move to Trash
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -197,9 +215,30 @@ function ItemActions({
 
 function Status({ item }: { item: File }) {
   if (item.isFolder || !item.indexingStatus || !INDEX_STATES.has(item.indexingStatus)) {
-    return <span className="text-muted-foreground/60">–</span>
+    return null
   }
   return <IndexingStatusBadge status={item.indexingStatus} error={item.indexError} />
+}
+
+function StreamStatus({ item, onPlay }: { item: File; onPlay: () => void }) {
+  if (!item.streamStatus) return null
+  if (item.streamStatus === "READY") {
+    return (
+      <button type="button" onClick={onPlay} aria-label={`Play ${item.name}`} title="Play stream"
+        className="inline-flex shrink-0 items-center rounded-md text-success hover:text-foreground">
+        <CirclePlay className="size-5" />
+      </button>
+    )
+  }
+  if (item.streamStatus === "FAILED") {
+    return <span role="status" className="shrink-0 text-xs text-destructive" title="Retry from More actions">Failed</span>
+  }
+  return (
+    <span role="status" className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+      <Loader2 className="size-3 animate-spin" />
+      {item.streamStatus === "QUEUED" ? "Queued" : item.streamProgress ? `${item.streamProgress}%` : "Encoding"}
+    </span>
+  )
 }
 
 function DashboardSkeleton() {
@@ -211,6 +250,7 @@ function DashboardSkeleton() {
 }
 
 const Page: React.FC = () => {
+  const [playing, setPlaying] = useState<File | null>(null)
   const [media, setMedia] = useState<File[]>([])
   const [folderName, setFolderName] = useState<string>('')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list')
@@ -318,11 +358,24 @@ const Page: React.FC = () => {
     })
   }, [isSignedIn, fetchUserMedia, currentFolderId])
 
+  const refresh = useRef(fetchUserMedia)
+  useEffect(() => { refresh.current = fetchUserMedia }, [fetchUserMedia])
+
   // Server-push indexing updates (SSE), no client polling
   useEffect(() => {
     if (!isSignedIn) return
 
     const source = new EventSource('/api/files/indexing-stream')
+
+    source.addEventListener('ready', () => {
+      // A conversion may have finished between loading the folder and
+      // connecting to SSE, or during a reconnect.
+      if (hasFetchedMediaRef.current) void refresh.current({ silent: true })
+    })
+    source.addEventListener('video', event => {
+      const { fileId, streamStatus, streamProgress } = JSON.parse(event.data) as VideoStatus & { fileId: string }
+      setMedia(rows => rows.map(row => row.id === fileId ? { ...row, streamStatus, streamProgress } : row))
+    })
 
     source.addEventListener('indexing', (event) => {
       try {
@@ -486,17 +539,19 @@ const Page: React.FC = () => {
         }),
       })
       const data = await response.json()
-      if (data.message) {
+      if (response.ok && data.message) {
         setMedia(prev =>
           prev.filter(file =>
             file.id !== item.id && file.parentId !== item.id
           )
         )
         void fetchUserMedia({ silent: true })
-        notifySuccess(`${item.isFolder ? 'Folder' : 'File'} deleted successfully`)
+        notifySuccess(`${item.isFolder ? 'Folder' : 'File'} moved to Trash`)
       } else {
-        notifyError(data.message)
+        notifyError(data.error || 'Could not move item to Trash')
       }
+    } catch {
+      notifyError('Could not move item to Trash')
     } finally {
       setDeletingFiles(prev => {
         const newSet = new Set(prev)
@@ -534,6 +589,19 @@ const Page: React.FC = () => {
     setFolderHierarchy(prev => prev.slice(0, idx + 1))
   }
 
+  const requestStream = async (item: File) => {
+    setMedia(rows => rows.map(row => row.id === item.id ? { ...row, streamStatus: "QUEUED" } : row))
+    try {
+      const response = await fetch(`/api/videos/${item.id}`, { method: "POST" })
+      const data = await response.json()
+      if (!response.ok) notifyError(data.error || "Could not start conversion")
+    } catch {
+      notifyError("Could not start conversion")
+    } finally {
+      void fetchUserMedia({ silent: true })
+    }
+  }
+
   const actionsFor = (item: File) => ({
     item,
     canRename: true,
@@ -542,6 +610,8 @@ const Page: React.FC = () => {
     onCopy: () => copyLink(item),
     onOpen: () => openFile(item),
     onDelete: () => void handleDelete(item),
+    onPlay: () => setPlaying(item),
+    onConvert: () => void requestStream(item),
   })
 
   const meta = (item: File) =>
@@ -555,8 +625,8 @@ const Page: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="flex-1">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+      <main data-file-browser className="min-h-0 flex-1">
+        <div className="mx-auto flex h-full w-full max-w-6xl flex-col px-4 py-6 sm:px-6 lg:px-10 lg:py-9 [@media(max-height:500px)]:py-2">
           <>
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
@@ -589,7 +659,7 @@ const Page: React.FC = () => {
                         <ArrowLeft className="size-4" />
                       </Button>
                     )}
-                    <h1 className="truncate text-2xl font-medium tracking-tight sm:text-3xl sm:text-2xl">{pageTitle}</h1>
+                    <h1 className="truncate text-2xl font-medium tracking-tight sm:text-3xl">{pageTitle}</h1>
                   </div>
                 </div>
 
@@ -606,7 +676,7 @@ const Page: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center [@media(max-height:500px)]:mt-2">
                   <div className="relative w-full sm:max-w-xs">
                     <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
@@ -728,7 +798,13 @@ const Page: React.FC = () => {
                   </div>
                 </div>
 
-              <div className="mt-4">
+              <div
+                key={currentFolderId}
+                role="region"
+                aria-label="Files"
+                tabIndex={0}
+                className="mt-4 min-h-0 overflow-y-auto overscroll-contain rounded-xl [@media(max-height:500px)]:mt-2 [&_[data-slot=table-frame]]:overflow-visible"
+              >
                 {isLoadingFiles ? (
                   showList ? (
                     <div className="overflow-hidden card-chai">
@@ -789,10 +865,9 @@ const Page: React.FC = () => {
                   </div>
                 ) : showList ? (
                   <Table className="w-full table-fixed text-sm">
-                      <TableHeader className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                      <TableHeader className="sticky top-0 z-10 border-b bg-muted text-left text-xs text-muted-foreground">
                         <TableRow>
                           <TableHead className="h-9 px-4 font-medium">Name</TableHead>
-                          <TableHead className="hidden w-32 px-3 font-medium md:table-cell">Status</TableHead>
                           <TableHead className="hidden w-24 px-3 text-right font-medium sm:table-cell">Size</TableHead>
                           <TableHead className="hidden w-36 px-3 font-medium lg:table-cell">Uploaded</TableHead>
                           <TableHead className="w-24 px-2"><span className="sr-only">Actions</span></TableHead>
@@ -821,14 +896,15 @@ const Page: React.FC = () => {
                                       {item.name}
                                     </button>
                                   ) : (
-                                    <span className="block truncate font-medium" title={item.name}>{item.name}</span>
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                      <span className="truncate font-medium" title={item.name}>{item.name}</span>
+                                      <Status item={item} />
+                                      <StreamStatus item={item} onPlay={() => setPlaying(item)} />
+                                    </span>
                                   )}
                                   <span className="block truncate text-xs text-muted-foreground sm:hidden">{meta(item)}</span>
                                 </div>
                               </div>
-                            </TableCell>
-                            <TableCell className="hidden px-3 md:table-cell">
-                              <Status item={item} />
                             </TableCell>
                             <TableCell className="hidden px-3 text-right text-muted-foreground tabular-nums sm:table-cell">
                               {item.isFolder ? <span className="text-muted-foreground/60">–</span> : prettyBytes(item.size)}
@@ -878,12 +954,14 @@ const Page: React.FC = () => {
                           )}
                           <div className="flex items-start gap-1 py-2.5 pl-3 pr-1.5">
                             <div className="min-w-0 flex-1 pt-0.5">
-                              <p className="truncate font-montserrat text-sm font-medium" title={item.name}>{item.name}</p>
+                              <p className="flex min-w-0 items-center gap-1.5 font-montserrat text-sm font-medium">
+                                <span className="truncate" title={item.name}>{item.name}</span>
+                                <StreamStatus item={item} onPlay={() => setPlaying(item)} />
+                                {item.indexingStatus === 'COMPLETED' && <Status item={item} />}
+                              </p>
                               <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                                 <span className="truncate">{item.isFolder ? 'Folder' : prettyBytes(item.size)}</span>
-                                {!item.isFolder && item.indexingStatus && INDEX_STATES.has(item.indexingStatus) && (
-                                  <IndexingStatusBadge status={item.indexingStatus} error={item.indexError} />
-                                )}
+                                {item.indexingStatus !== 'COMPLETED' && <Status item={item} />}
                               </div>
                             </div>
                             <ItemActions {...actionsFor(item)} />
@@ -898,6 +976,7 @@ const Page: React.FC = () => {
         </div>
       </main>
 
+      {playing && <VideoPlayer file={playing} onClose={() => setPlaying(null)} />}
       <Dialog
         open={newFolderOpen}
         onOpenChange={(open) => {

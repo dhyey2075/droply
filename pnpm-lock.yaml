@@ -71,6 +71,9 @@ importers:
       googleapis:
         specifier: ^170.1.0
         version: 170.1.0(supports-color@7.2.0)
+      hls.js:
+        specifier: ^1.7.5
+        version: 1.7.5
       imagekit:
         specifier: ^6.0.0
         version: 6.0.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -3116,6 +3119,9 @@ packages:
 
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
+
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   html-encoding-sniffer@4.0.0:
     resolution: {integrity: sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==}
@@ -7323,6 +7329,8 @@ snapshots:
   hast-util-whitespace@3.0.0:
     dependencies:
       '@types/hast': 3.0.5
+
+  hls.js@1.7.5: {}
 
   html-encoding-sniffer@4.0.0:
     dependencies:

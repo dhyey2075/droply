@@ -14,3 +14,5 @@ npm-debug.log*
 next-env.d.ts
 docker-compose*.yml
 Dockerfile*
+
+.hls

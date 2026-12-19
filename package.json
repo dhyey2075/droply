@@ -40,6 +40,7 @@
     "dotenv": "^16.5.0",
     "drizzle-orm": "^0.43.1",
     "googleapis": "^170.1.0",
+    "hls.js": "^1.7.5",
     "imagekit": "^6.0.0",
     "ioredis": "^5.11.1",
     "lucide-react": "^0.503.0",

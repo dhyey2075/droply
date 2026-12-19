@@ -1,26 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { and, eq, inArray } from "drizzle-orm";
-import ImageKit from "imagekit";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { cleanTrash } from "@/lib/files/cleanup";
+import { moveToTrash, recoverable } from "@/lib/files/trash";
+import { enqueueIndexJob } from "@/lib/queue/queues";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { collectSubtreeIds, isInvalidMove, normalizeParentId, ROOT_PARENT_ID } from "@/lib/files/tree";
-import { ancestorIdsToKeep, planRestore, planTrash, type PlanNode } from "@/lib/files/bulk-plan";
+import { planRestore, type PlanNode } from "@/lib/files/bulk-plan";
 
 const bodySchema = z.object({
   action: z.enum(["star", "unstar", "trash", "restore", "purge", "move"]),
   ids: z.array(z.string().uuid()).min(1).max(200),
   parentId: z.string().uuid().nullable().optional(),
 });
-
-function imagekitClient() {
-  return new ImageKit({
-    publicKey: process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY || "",
-    privateKey: process.env.IMAGEKIT_PRIVATE_KEY || "",
-    urlEndpoint: process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT || "",
-  });
-}
 
 export async function POST(request: NextRequest) {
   const { userId } = await auth();
@@ -44,7 +38,7 @@ export async function POST(request: NextRequest) {
       isFolder: files.isFolder,
       isTrash: files.isTrash,
       trashedAt: files.trashedAt,
-      fileId: files.fileId,
+      canRestore: sql<boolean>`${recoverable}`,
     })
     .from(files)
     .where(eq(files.userId, userId));
@@ -72,66 +66,47 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "trash") {
-    const target = planTrash(ids, nodes);
-    if (target.length === 0) return NextResponse.json({ ok: true, affected: 0 });
-    await db
-      .update(files)
-      .set({ isTrash: true, trashedAt: now, updatedAt: now })
-      .where(and(eq(files.userId, userId), inArray(files.id, target)));
-    return NextResponse.json({ ok: true, affected: target.length });
+    const affected = await moveToTrash(userId, ids, nodes);
+    return NextResponse.json({ ok: true, affected });
   }
 
   if (action === "restore") {
+    if (ids.some(id => !byId.get(id)?.canRestore)) {
+      return NextResponse.json({ error: "This item is no longer available to restore." }, { status: 409 });
+    }
     const plan = planRestore(ids, nodes);
-    if (plan.ids.length > 0) {
-      await db
-        .update(files)
-        .set({ isTrash: false, trashedAt: null, updatedAt: now })
-        .where(and(eq(files.userId, userId), inArray(files.id, plan.ids)));
+    const restored = await db.update(files)
+      .set({
+        isTrash: false, trashedAt: null, updatedAt: now,
+        parentId: plan.reparentIds.length
+          ? sql`case when ${inArray(files.id, plan.reparentIds)} then ${ROOT_PARENT_ID}::uuid else ${files.parentId} end`
+          : files.parentId,
+      })
+      .where(and(eq(files.userId, userId), recoverable, inArray(files.id, plan.ids)))
+      .returning({ id: files.id, status: files.indexingStatus });
+    if (!restored.length) {
+      return NextResponse.json({ error: "This item is no longer available to restore." }, { status: 409 });
     }
-    for (const id of plan.reparentIds) {
-      await db
-        .update(files)
-        .set({ parentId: ROOT_PARENT_ID, updatedAt: now })
-        .where(and(eq(files.userId, userId), eq(files.id, id)));
+    // The worker skips pending jobs while the document is in Trash.
+    for (const row of restored) {
+      if (row.status === "PENDING" || row.status === "INPROGRESS") {
+        await enqueueIndexJob({ userId, fileId: row.id }).catch(error =>
+          console.error("Could not resume indexing after restore", error));
+      }
     }
-    return NextResponse.json({ ok: true, affected: plan.ids.length });
+    return NextResponse.json({ ok: true, affected: restored.length });
   }
 
   if (action === "purge") {
     const subtree = [...collectSubtreeIds(ids, nodes)];
-    const toDelete = subtree.map((id) => byId.get(id)).filter((r) => r !== undefined);
-    const client = imagekitClient();
-    const removable: string[] = [];
-    const failures: string[] = [];
-
-    for (const row of toDelete) {
-      if (row.isFolder || !row.fileId) {
-        removable.push(row.id);
-        continue;
-      }
-      try {
-        await client.deleteFile(row.fileId);
-        removable.push(row.id);
-      } catch (error) {
-        console.error(`ImageKit delete failed for ${row.fileId}`, error);
-        failures.push(row.id);
-      }
+    if (subtree.some(id => !byId.get(id)?.isTrash || byId.get(id)?.canRestore)) {
+      return NextResponse.json({ error: "Only expired Trash items can be purged." }, { status: 409 });
     }
-
-    // Keep every ancestor of a failed row, otherwise the failed child is left with a dangling parentId.
-    const keep = ancestorIdsToKeep(failures, nodes);
-    const deletable = removable.filter((id) => !keep.has(id));
-
-    if (deletable.length > 0) {
-      await db
-        .delete(files)
-        .where(and(eq(files.userId, userId), inArray(files.id, deletable)));
-    }
+    const { affected, failures } = await cleanTrash({ userId, ids: subtree });
     return NextResponse.json(
       failures.length
-        ? { error: "Some files could not be deleted from storage", details: failures, affected: deletable.length }
-        : { ok: true, affected: deletable.length },
+        ? { error: "Some files could not be deleted from storage", details: failures, affected }
+        : { ok: true, affected },
       { status: failures.length ? 207 : 200 }
     );
   }

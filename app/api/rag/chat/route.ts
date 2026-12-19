@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { conversations, files, messages } from "@/lib/db/schema";
 import { pickRegenerateTarget } from "@/lib/rag/regenerate";
@@ -80,8 +80,8 @@ export async function POST(request: NextRequest) {
       );
     }
   } else {
-    const [{ value: completedCount }] = await db
-      .select({ value: count() })
+    const active = await db
+      .select({ id: files.id })
       .from(files)
       .where(
         and(
@@ -92,7 +92,8 @@ export async function POST(request: NextRequest) {
         )
       );
 
-    if (Number(completedCount) === 0) {
+    scopedFileIds = active.map(file => file.id);
+    if (!scopedFileIds.length) {
       return NextResponse.json(
         {
           error:
@@ -199,7 +200,7 @@ export async function POST(request: NextRequest) {
       send("meta", {
         conversationId: conversation.id,
         scopeAll,
-        fileIds: scopedFileIds,
+        fileIds: scopeAll ? null : scopedFileIds,
       });
 
       send("status", {

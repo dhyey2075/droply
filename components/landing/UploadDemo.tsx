@@ -1,13 +1,14 @@
 "use client"
 
 import { useLayoutEffect, useRef, type ReactNode } from "react"
-import { Check, File, Folder, Search, Trash2, Upload } from "lucide-react"
+import { File, Folder, Search, Trash2, Upload } from "lucide-react"
 import { Bar, Window } from "@/components/stageshow/kit/window"
 import { Stage } from "@/components/stageshow/kit/stage"
 import { Collapse } from "@/components/stageshow/kit/motion/Collapse"
 import { Roll } from "@/components/stageshow/kit/motion/Roll"
 import { States } from "@/components/stageshow/kit/motion/States"
 import { Button } from "@/components/stageshow/kit/controls/Button"
+import { IndexingStatusBadge } from "@/components/IndexingStatusBadge"
 import { Badge } from "@/components/stageshow/kit/controls/Badge"
 import { Meter } from "@/components/stageshow/kit/parts/Meter"
 import { Spinner } from "@/components/stageshow/kit/parts/Spinner"
@@ -216,28 +217,16 @@ function UploadRow({ s, size }: { s: S; size: boolean }) {
     >
       <span className="flex min-w-0 items-center gap-2.5 pr-2">
         <PdfIcon small />
-        <span className="font-medium whitespace-nowrap">{FILE}</span>
+        <span className="truncate font-medium">{FILE}</span>
+        {indexed && <IndexingStatusBadge status="COMPLETED" />}
       </span>
       <States
         value={done ? "index" : "upload"}
         align="start"
         states={{
           upload: <Meter className="w-[84px] bg-[color-mix(in_srgb,var(--ss-accent)_18%,var(--ss-surface))]" value={s.mb / MB} />,
-          index: (
-            <Badge
-              tone={indexed ? "success" : "accent"}
-              icon={
-                <States
-                  value={indexed ? "done" : "pending"}
-                  states={{
-                    pending: <Spinner size={12} />,
-                    done: <Check size={12} strokeWidth={2.25} />,
-                  }}
-                />
-              }
-            >
-              <Roll variant="fade">{indexed ? "Indexed" : "Indexing"}</Roll>
-            </Badge>
+          index: indexed ? <span /> : (
+            <Badge tone="accent" icon={<Spinner size={12} />}>Indexing</Badge>
           ),
         }}
       />

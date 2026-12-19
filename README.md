@@ -200,3 +200,48 @@ npm run build
 - [Next.js Documentation](https://nextjs.org/docs)
 - [BullMQ](https://docs.bullmq.io/)
 - [droply-rag README](../droply-rag/README.md) (sibling folder)
+
+### Trash retention
+
+Apply [scripts/trash-retention.sql](scripts/trash-retention.sql) once before deploying
+to an older database. It adds the timestamp and expiry index and gives undated
+Trash entries a full 30 days from migration. It does not delete any files.
+
+The standalone Next.js production server starts a cleanup pass 30 seconds after
+startup and repeats hourly. Restore closes after exactly 30 days (UTC). The
+next pass removes expired ImageKit objects and database rows, retrying storage
+failures on subsequent passes. Keep the server running for automatic cleanup.
+Development and build processes do not schedule cleanup. Set
+`TRASH_CLEANUP=off` to disable the timer for a production preview.
+
+### Optional video streaming
+
+Select a video (up to 100 MB) and check **Make this streamable**. Uploads keep
+the original on ImageKit. The file menu also supports conversion after upload
+and retry after failure. Select **Play stream** or the play icon to watch.
+Playback uses hls.js with native HLS fallback. The stream is private to the
+signed-in owner. Existing copy and share actions still use the original.
+
+- Deploy the updated Compose files together with the web image. From a source
+  checkout with the existing environment configured, run
+  `docker compose build web` followed by `docker compose up -d web video-worker`.
+  Both services use the same image. In the VPS deployment, pull and start
+  both services with the existing VPS overlay.
+- The worker requires Docker Engine 26+ with volume subpaths, a Linux Docker
+  socket and an amd64 host or amd64 emulation. The first job pulls a pinned
+  FFmpeg image. The worker is a trusted service with host Docker privileges.
+  Keep Redis private. The web and FFmpeg containers have no Docker socket.
+- For local development, run Redis and Docker, then run
+  `node --env-file=.env video/worker.cjs` alongside `npm run dev` from the same
+  directory. Both processes must use the same Redis URL and working directory.
+  The default local output directory is `.hls`. Compose uses a persistent
+  `droply-hls` volume. Back it up with application data.
+- `POST /api/videos/{id}` queues a conversion. The indexing SSE connection
+  sends `video` events for queued, converting, ready and failed jobs. The
+  authenticated playlist is `/api/videos/{id}/index.m3u8`. Each job creates
+  a network-disabled FFmpeg container with a 30-minute timeout and automatic
+  removal. Output is a single H.264/AAC rendition, up to 1080p, with four-second
+  segments. Moving a file to Trash blocks playback immediately. Permanent
+  cleanup also removes its stream.
+- Run `node --test video/convert.test.cjs` to check conversion and failure
+  cleanup with a generated sample. No ImageKit or Clerk credentials are needed.

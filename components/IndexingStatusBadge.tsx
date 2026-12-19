@@ -1,11 +1,11 @@
 "use client"
 
-import { CheckCircle2, Loader2, AlertCircle, Clock } from "lucide-react"
+import { FileCheck2, Loader2, AlertCircle, Clock } from "lucide-react"
 import type { IndexingStatusValue } from "@/lib/indexing-events-hub"
 import { cn } from "@/lib/utils"
 
 const base =
-  "inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-medium leading-5"
+  "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-medium leading-5"
 
 export function IndexingStatusBadge({
   status,
@@ -18,9 +18,8 @@ export function IndexingStatusBadge({
 
   if (status === "COMPLETED") {
     return (
-      <span className={cn(base, "border border-success/30 text-success")}>
-        <CheckCircle2 className="h-3 w-3" />
-        Indexed
+      <span role="img" aria-label="Indexed" title="Indexed" className="inline-flex shrink-0 text-success">
+        <FileCheck2 aria-hidden="true" className="size-4" />
       </span>
     )
   }

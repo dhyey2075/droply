@@ -36,10 +36,32 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       RAG_INGEST_URL: http://rag:8001
+      HLS_DIR: /data/hls
+    volumes:
+      - droply-hls:/data/hls
     depends_on:
       redis:
         condition: service_healthy
       rag:
+        condition: service_started
+
+  video-worker:
+    image: ${DOCKERHUB_USER}/droply-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    command: ["node", "video/worker.cjs"]
+    user: "0:0"
+    environment:
+      REDIS_URL: redis://redis:6379
+      NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT: ${NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT}
+      HLS_DIR: /data/hls
+      HLS_VOLUME: ${COMPOSE_PROJECT_NAME}_droply-hls
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - droply-hls:/data/hls
+    depends_on:
+      redis:
+        condition: service_healthy
+      web:
         condition: service_started
 
   rag:
@@ -105,6 +127,8 @@ services:
       - web
 
 volumes:
+  droply-hls:
+    name: ${COMPOSE_PROJECT_NAME}_droply-hls
   droply-redis:
   caddy_data:
   caddy_config:

@@ -10,6 +10,8 @@ import {
 } from "@imagekit/next";
 import { useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { isVideo } from "@/lib/video/types"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Loader2, Upload } from "lucide-react";
 import { useToast } from "@/components/ui/toast"
 
@@ -42,6 +44,8 @@ interface UploadExampleProps {
 }
 
 const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, onUploadComplete }) => {
+    const [video, setVideo] = useState<File | null>(null)
+    const [streamable, setStreamable] = useState(false)
     const [progress, setProgress] = useState(0);
     const [isUploading, setIsUploading] = useState(false);
     const { user } = useUser();
@@ -67,21 +71,31 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
         }
     };
 
-    const handleUpload = async () => {
+    const chooseFile = () => {
         const fileInput = fileInputRef.current;
         if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
             return;
         }
 
-        setIsUploading(true);
         const file = fileInput.files[0];
+        fileInput.value = "";
 
         if(file.size > 100000000) {
             notifyError("File size exceeds 100MB limit. Please choose a smaller file.");
-            setIsUploading(false);
             return;
         }
+        if (isVideo(file.name, file.type)) {
+            setStreamable(false)
+            setVideo(file)
+        } else {
+            void handleUpload(file, false)
+        }
+    }
 
+    const handleUpload = async (file: File, convert: boolean) => {
+        setVideo(null)
+        setIsUploading(true)
+        setProgress(0)
         try {
             const authParams = await authenticator();
             const { signature, expire, token, publicKey } = authParams;
@@ -113,7 +127,7 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
             
             const data = await response.json();
             if (!response.ok) {
-                notifyError(data.error || "Failed to save file information");
+
                 const response2 = await fetch("/api/delete-media", {
                     method: "DELETE",
                     headers: {
@@ -132,16 +146,20 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
                 
             }
 
-            // Reset the file input and progress
-            if (fileInput) {
-                fileInput.value = '';
+            if (convert) {
+                try {
+                    const conversion = await fetch(`/api/videos/${data.file.id}`, { method: "POST" })
+                    const result = await conversion.json()
+                    if (!conversion.ok) throw new Error(result.error || "Unable to start conversion")
+                    Object.assign(data.file, result)
+                    toast("Video uploaded. Streaming conversion queued.", { tone: "success" })
+                } catch {
+                    notifyError("Video saved. Could not start conversion. Retry from the file menu.")
+                }
             }
-            setProgress(0);
-            
-            // Call the callback to update UI
-            onUploadComplete?.(data.file);
-            
+            onUploadComplete?.(data.file)
         } catch (error) {
+            notifyError(error instanceof Error ? error.message : "Upload failed. Please try again.")
             if (error instanceof ImageKitAbortError) {
                 console.error("Upload aborted:", error.reason);
             } else if (error instanceof ImageKitInvalidRequestError) {
@@ -164,9 +182,31 @@ const UploadExample: React.FC<UploadExampleProps> = ({ fileInputRef, parentId, o
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
-                onChange={handleUpload}
-                accept="image/*,application/pdf,.pdf,.docx,.doc,.txt,.md,.csv,.rtf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/rtf"
+                onChange={chooseFile}
+                accept="video/*,.mkv,.avi,.m4v,image/*,application/pdf,.pdf,.docx,.doc,.txt,.md,.csv,.rtf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,application/rtf"
             />
+            <Dialog open={!!video} onOpenChange={open => { if (!open) setVideo(null) }}>
+                <DialogContent>
+                    <DialogHeader className="min-w-0">
+                        <DialogTitle>Upload video</DialogTitle>
+                        <DialogDescription className="truncate">{video?.name}</DialogDescription>
+                    </DialogHeader>
+                    <label className="card-chai flex cursor-pointer items-start gap-3 p-4">
+                        <input type="checkbox" checked={streamable} onChange={event => setStreamable(event.target.checked)}
+                            className="mt-1 size-4 shrink-0 accent-foreground" />
+                        <span>
+                            <span className="block font-montserrat text-sm font-semibold">Make this streamable</span>
+                            <span className="mt-1 block text-sm text-muted-foreground">
+                                Create an HLS stream in the background. Your original video stays available.
+                            </span>
+                        </span>
+                    </label>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setVideo(null)}>Cancel</Button>
+                        <Button onClick={() => video && void handleUpload(video, streamable)}>Upload video</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <Button
                 variant="solid"
                 iconRight={null}

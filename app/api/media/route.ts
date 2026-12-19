@@ -1,3 +1,6 @@
+import { videoStatus } from "@/lib/video/queue";
+import { isVideo } from "@/lib/video/types";
+import { recoverable } from "@/lib/files/trash";
 import { db } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import {
@@ -48,6 +51,8 @@ export async function GET(request: NextRequest) {
     const plan = buildViewConditions(view, userId);
     const conditions: SQL[] = [...plan.conditions];
 
+    if (plan.trashRootsOnly) conditions.push(recoverable);
+
     if (plan.scopeToParent && parentId) {
       conditions.push(eq(files.parentId, parentId));
     }
@@ -76,14 +81,18 @@ export async function GET(request: NextRequest) {
     if (plan.trashRootsOnly) {
       // Parents may not match the active filters, so resolve them from all of the user's rows.
       const allRows = await db
-        .select({ id: files.id, isTrash: files.isTrash })
+        .select({ id: files.id, isTrash: files.isTrash, trashedAt: files.trashedAt })
         .from(files)
         .where(eq(files.userId, userId));
-      const byId = new Map(allRows.map((r) => [r.id, { isTrash: r.isTrash }]));
+      const byId = new Map(allRows.map((r) => [r.id, r]));
       media = media.filter((row) => isTrashRoot(row, byId));
     }
 
-    return NextResponse.json(media, { status: 200 });
+    const results = await Promise.all(media.map(async row =>
+      !row.isFolder && !row.isTrash && isVideo(row.path, row.type)
+        ? { ...row, ...await videoStatus(userId, row.id) } : row
+    ));
+    return NextResponse.json(results, { status: 200 });
   } catch (error) {
     console.error("Error fetching media:", error);
     return NextResponse.json(

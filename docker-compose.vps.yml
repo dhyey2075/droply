@@ -15,6 +15,11 @@ services:
     pull_policy: always
     labels:
       - com.centurylinklabs.watchtower.enable=true
+  video-worker:
+    platform: linux/amd64
+    pull_policy: always
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
   rag:
     build: !reset null
     platform: linux/amd64

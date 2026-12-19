@@ -1,3 +1,4 @@
+import { ROOT_PARENT_ID } from "@/lib/files/tree";
 import { db } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { getUserFileLimit, isUnlimitedLimit } from "@/lib/admin";
@@ -22,6 +23,13 @@ export async function POST(request: NextRequest) {
 
     if (userId !== bodyUserId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (parentId && parentId !== ROOT_PARENT_ID) {
+      const [parent] = await db.select({ id: files.id }).from(files).where(and(
+        eq(files.id, parentId), eq(files.userId, userId), eq(files.isFolder, true), eq(files.isTrash, false)
+      ));
+      if (!parent) return NextResponse.json({ error: "Folder no longer available" }, { status: 409 });
     }
 
     const limit = await getUserFileLimit(userId);

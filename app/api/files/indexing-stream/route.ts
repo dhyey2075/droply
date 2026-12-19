@@ -1,3 +1,4 @@
+import { subscribeVideo } from "@/lib/video/queue";
 import { auth } from "@clerk/nextjs/server";
 import {
   publishIndexingEvent,
@@ -29,11 +30,14 @@ export async function GET() {
         controller.enqueue(encoder.encode(sseEncode(event, data)));
       };
 
-      send("ready", { ok: true });
+      const stopVideo = subscribeVideo(userId, data => send("video", data));
 
-      unsubscribe = subscribeIndexingEvents(userId, (payload) => {
+      const stopIndexing = subscribeIndexingEvents(userId, (payload) => {
         send("indexing", payload);
       });
+
+      unsubscribe = () => { stopIndexing(); stopVideo(); };
+      send("ready", { ok: true });
 
       // Keepalive comments so proxies don't close the idle stream
       heartbeat = setInterval(() => {

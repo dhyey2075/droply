@@ -4,22 +4,23 @@ import { ROOT_PARENT_ID } from "@/lib/files/tree";
 
 export type MediaView = "folder" | "starred" | "trash" | "recent";
 
-type Row = { isTrash: boolean; parentId: string | null };
+type Row = { isTrash: boolean; trashedAt?: Date | null; parentId: string | null };
 
 export const RECENT_LIMIT = 8;
 
 /**
  * A trashed item is shown in the Trash view only when it is a top-level trashed item.
- * Children of a trashed folder are trashed too, but are reached through their folder.
+ * A folder represents the children deleted in its batch.
  */
 export function isTrashRoot(
   row: Row,
-  byId: Map<string, { isTrash: boolean }>
+  byId: Map<string, { isTrash: boolean; trashedAt?: Date | null }>
 ): boolean {
   if (!row.isTrash) return false;
   if (!row.parentId || row.parentId === ROOT_PARENT_ID) return true;
   const parent = byId.get(row.parentId);
-  return !parent || !parent.isTrash;
+  // A child deleted earlier must remain independently visible and restorable.
+  return !parent?.isTrash || parent.trashedAt?.getTime() !== row.trashedAt?.getTime();
 }
 
 export type ViewPlan = {
